@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { User, Phone, MapPin, Building2, Mail, Save, ArrowLeft, Loader } from 'lucide-react';
+import { User, Phone, MapPin, Building2, Mail, Save, ArrowLeft, Loader, Package, Heart } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 const ProfilePage = () => {
     const { user, logout } = useAuth();
+    const toast = useToast();
     const navigate = useNavigate();
     const [isSaving, setIsSaving] = useState(false);
     const [success, setSuccess] = useState('');
@@ -59,9 +61,11 @@ const ProfilePage = () => {
             const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
             localStorage.setItem('user', JSON.stringify({ ...storedUser, ...updated }));
 
-            setSuccess('✓ Profil mis à jour avec succès !');
+            setSuccess('Profil mis à jour avec succès !');
+            toast.success('Profil mis à jour avec succès !');
         } catch (err) {
             setError(err.message);
+            toast.error(err.message || 'Erreur lors de la sauvegarde');
         } finally {
             setIsSaving(false);
         }
@@ -73,35 +77,56 @@ const ProfilePage = () => {
     if (!user) return null;
 
     return (
-        <div className="min-h-screen bg-neutral-50 pt-24 pb-16">
+        <div className="min-h-screen bg-[#FAFAFA] pt-28 pb-20 animate-fade-in">
             <div className="max-w-2xl mx-auto px-4">
                 {/* Header */}
                 <div className="flex items-center gap-4 mb-8">
-                    <button onClick={() => navigate(-1)} className="p-2 hover:bg-neutral-100 rounded-full transition-colors">
-                        <ArrowLeft className="w-5 h-5 text-neutral-600" />
+                    <button onClick={() => navigate(-1)} className="p-2.5 bg-white border border-neutral-200 hover:border-black rounded-full transition-colors">
+                        <ArrowLeft className="w-4 h-4 text-neutral-700" />
                     </button>
                     <div>
-                        <h1 className="text-2xl font-bold text-neutral-900">Mon Profil</h1>
-                        <p className="text-sm text-neutral-500">Gérez vos informations personnelles</p>
+                        <h1 className="text-2xl sm:text-3xl font-display font-bold text-neutral-950">Mon Profil</h1>
+                        <p className="text-sm text-neutral-500">Gérez vos informations et votre adresse de livraison</p>
                     </div>
                 </div>
 
-                {/* Avatar + Role */}
-                <div className="bg-white rounded-2xl p-6 border border-neutral-100 shadow-sm mb-6 flex items-center gap-5">
-                    <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center text-white text-3xl font-bold shadow-lg">
-                        {user.name ? user.name.substring(0, 2).toUpperCase() : 'U'}
+                {/* Avatar + Role + Quick Links */}
+                <div className="bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-sm mb-6">
+                    <div className="flex items-center gap-5">
+                        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-black flex items-center justify-center text-white text-2xl font-display font-bold shadow-lg shrink-0">
+                            {user.name ? user.name.substring(0, 2).toUpperCase() : 'U'}
+                        </div>
+                        <div className="min-w-0">
+                            <h2 className="text-xl font-display font-bold text-neutral-950 truncate">{user.name}</h2>
+                            <p className="text-sm text-neutral-500 mb-2 truncate">{user.email}</p>
+                            <span className={`text-xs font-bold px-3 py-1 rounded-full ${roleColors[user.role] || 'bg-neutral-100 text-neutral-600'}`}>
+                                {roleLabels[user.role] || user.role}
+                            </span>
+                        </div>
                     </div>
-                    <div>
-                        <h2 className="text-xl font-bold text-neutral-900">{user.name}</h2>
-                        <p className="text-sm text-neutral-500 mb-2">{user.email}</p>
-                        <span className={`text-xs font-bold px-3 py-1 rounded-full ${roleColors[user.role] || 'bg-neutral-100 text-neutral-600'}`}>
-                            {roleLabels[user.role] || user.role}
-                        </span>
+
+                    <div className="grid grid-cols-2 gap-3 mt-6 pt-5 border-t border-neutral-100">
+                        <button
+                            type="button"
+                            onClick={() => navigate('/orders')}
+                            className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/70 text-xs font-bold text-neutral-800 transition-colors"
+                        >
+                            <Package className="w-4 h-4 text-primary-600" />
+                            <span>Mes commandes</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/favorites')}
+                            className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-neutral-50 hover:bg-neutral-100 border border-neutral-200/70 text-xs font-bold text-neutral-800 transition-colors"
+                        >
+                            <Heart className="w-4 h-4 text-red-500" />
+                            <span>Mes favoris</span>
+                        </button>
                     </div>
                 </div>
 
                 {/* Form */}
-                <form onSubmit={handleSave} className="bg-white rounded-2xl p-6 border border-neutral-100 shadow-sm space-y-5">
+                <form onSubmit={handleSave} className="bg-white rounded-3xl p-6 sm:p-8 border border-neutral-200/80 shadow-sm space-y-5">
                     <h3 className="font-bold text-neutral-800 text-base border-b border-neutral-100 pb-3">Informations personnelles</h3>
 
                     {success && (

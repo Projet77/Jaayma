@@ -1,12 +1,28 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingBag, Search, Menu, X, User, Bell, Heart } from 'lucide-react';
+import {
+    ShoppingBag,
+    Search,
+    Menu,
+    X,
+    User,
+    Bell,
+    Heart,
+    Package,
+    LayoutDashboard,
+    LogOut,
+    Store,
+    ShieldCheck,
+    ArrowRight,
+    Sparkles
+} from 'lucide-react';
 import { getAssetUrl } from '../../utils/assetUtils';
 import { useAuth } from '../../context/AuthContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import logoUrl from '../../assets/logo.png';
 import { trackSearch } from '../../hooks/usePixel';
-const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transparent = false }) => {
+
+const Navbar = ({ cartCount = 0, favoritesCount = 0, onCartClick, onSearch, transparent = false }) => {
     const [isScrolled, setIsScrolled] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -19,17 +35,33 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
     const [isSearching, setIsSearching] = useState(false);
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
 
     const handleLogout = () => {
         logout();
         setIsProfileOpen(false);
+        setIsMobileMenuOpen(false);
         navigate('/');
     };
 
     useEffect(() => {
         const handleScroll = () => setIsScrolled(window.scrollY > 20);
-        window.addEventListener('scroll', handleScroll);
+        window.addEventListener('scroll', handleScroll, { passive: true });
         return () => window.removeEventListener('scroll', handleScroll);
+    }, []);
+
+    // Fermer Search Overlay ou Menu Mobile avec Échap
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setIsSearchOpen(false);
+                setIsMobileMenuOpen(false);
+                setIsProfileOpen(false);
+                setIsNotificationsOpen(false);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
     // Effet Debounce pour la recherche
@@ -45,14 +77,14 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
                 const res = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/products?search=${encodeURIComponent(searchQuery)}`);
                 if (res.ok) {
                     const data = await res.json();
-                    setSuggestions(data.slice(0, 5)); // On garde max 5 suggestions
+                    setSuggestions(Array.isArray(data) ? data.slice(0, 5) : []);
                 }
             } catch (error) {
                 console.error("Erreur de recherche auto", error);
             } finally {
                 setIsSearching(false);
             }
-        }, 300); // Délai de 300ms
+        }, 300);
 
         return () => clearTimeout(delayDebounceFn);
     }, [searchQuery]);
@@ -61,12 +93,13 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
         if (!user) return;
         try {
             const token = localStorage.getItem('token');
+            if (!token) return;
             const res = await fetch((process.env.REACT_APP_API_URL || 'http://localhost:5000') + '/api/notifications', {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             if (res.ok) {
                 const data = await res.json();
-                setNotifications(data);
+                setNotifications(Array.isArray(data) ? data : []);
             }
         } catch (error) {
             console.error(error);
@@ -76,7 +109,7 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
     useEffect(() => {
         fetchNotifications();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user, isNotificationsOpen]); // Rafraîchit quand on ouvre la cloche
+    }, [user, isNotificationsOpen]);
 
     const markAsRead = async (id) => {
         try {
@@ -85,7 +118,7 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
                 method: 'PUT',
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            fetchNotifications(); // Met à jour l'UI
+            fetchNotifications();
         } catch (e) { console.error(e); }
     };
 
@@ -116,215 +149,287 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
+    const navLinks = [
+        { label: 'Boutique', to: '/shop', exact: true },
+        { label: 'Mobile', to: '/shop?category=Mobile' },
+        { label: 'Mode', to: '/shop?category=Mode' },
+        { label: 'Audio', to: '/shop?category=Audio' },
+        { label: 'Ordinateurs', to: '/shop?category=Laptop' },
+    ];
+
+    const isLinkActive = (link) => {
+        const fullCurrent = location.pathname + location.search;
+        if (link.exact) return location.pathname === '/shop' && !location.search;
+        return fullCurrent === link.to;
+    };
+
     return (
         <>
-
             <motion.nav
                 ref={navRef}
-                initial={{ y: -100 }}
+                initial={{ y: -80 }}
                 animate={{ y: 0 }}
-                className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled || !transparent ? 'bg-white/80 backdrop-blur-md border-b border-white/20 shadow-sm py-4' : 'bg-transparent py-6'
-                    }`}
+                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+                    isScrolled || !transparent
+                        ? 'bg-white/85 backdrop-blur-xl border-b border-neutral-200/70 shadow-sm py-3'
+                        : 'bg-transparent py-5'
+                }`}
             >
-                <div className="container mx-auto px-6 flex items-center justify-between">
-                    <div className="flex items-center gap-12">
+                <div className="container mx-auto flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-10">
                         {/* Logo */}
-                        <Link to="/" className="flex items-center gap-2">
-                            <img src={logoUrl} alt="Jaay-Ma Logo" className="h-10 w-auto object-contain" />
-                            <span className="text-2xl font-display font-bold tracking-tight">
-                                Jaay<span className="text-primary">Ma</span>.
+                        <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+                            <img src={logoUrl} alt="Jaay-Ma Logo" className="h-9 w-auto object-contain transition-transform duration-300 group-hover:scale-105" />
+                            <span className="text-2xl font-display font-bold tracking-tight text-neutral-900">
+                                Jaay<span className="text-primary-600">Ma</span>.
                             </span>
                         </Link>
 
                         {/* Desktop Links */}
-                        <div className="hidden md:flex items-center gap-8 text-sm font-medium">
-                            <Link to="/shop" className="hover:text-primary transition-colors">Nouveautés</Link>
-                            <Link to="/shop?category=hommes" className="hover:text-primary transition-colors">Hommes</Link>
-                            <Link to="/shop?category=femmes" className="hover:text-primary transition-colors">Femmes</Link>
-                            <Link to="/shop?category=technologie" className="hover:text-primary transition-colors">Technologie</Link>
+                        <div className="hidden lg:flex items-center gap-1">
+                            {navLinks.map((link) => {
+                                const active = isLinkActive(link);
+                                return (
+                                    <Link
+                                        key={link.label}
+                                        to={link.to}
+                                        className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${
+                                            active
+                                                ? 'bg-black text-white shadow-sm'
+                                                : 'text-neutral-600 hover:text-black hover:bg-black/5'
+                                        }`}
+                                    >
+                                        {link.label}
+                                    </Link>
+                                );
+                            })}
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-6">
-                        {/* Search Button */}
+                    <div className="flex items-center gap-1.5 sm:gap-2">
+                        {/* Search Button (Pill on desktop, icon on mobile) */}
                         <button
                             onClick={() => setIsSearchOpen(true)}
-                            className="p-2 hover:bg-black/5 rounded-full transition-colors"
+                            className="flex items-center gap-2 px-3 py-2 sm:px-4 rounded-full bg-neutral-100/90 hover:bg-neutral-200/80 text-neutral-600 hover:text-black transition-colors text-sm"
+                            aria-label="Rechercher un produit"
                         >
-                            <Search className="w-5 h-5" />
+                            <Search className="w-4 h-4" />
+                            <span className="hidden md:inline text-xs font-medium text-neutral-500">Rechercher...</span>
                         </button>
 
-                        {/* Notifications Dropdown */}
-                        <div className="relative">
-                            <button
-                                onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-                                className="p-2 hover:bg-black/5 rounded-full transition-colors relative"
-                            >
-                                <Bell className="w-5 h-5" />
-                                {unreadCount > 0 && (
-                                    <span className="absolute top-1 right-1 w-4 h-4 text-[10px] font-bold bg-red-500 text-white rounded-full flex items-center justify-center border-2 border-white">
-                                        {unreadCount}
-                                    </span>
-                                )}
-                            </button>
+                        {/* Notifications Dropdown (connecté uniquement) */}
+                        {user && (
+                            <div className="relative">
+                                <button
+                                    onClick={() => {
+                                        setIsNotificationsOpen(!isNotificationsOpen);
+                                        setIsProfileOpen(false);
+                                    }}
+                                    className="p-2.5 hover:bg-black/5 rounded-full transition-colors relative text-neutral-700 hover:text-black"
+                                    aria-label="Notifications"
+                                >
+                                    <Bell className="w-5 h-5" />
+                                    {unreadCount > 0 && (
+                                        <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-red-500 text-white rounded-full flex items-center justify-center ring-2 ring-white">
+                                            {unreadCount > 9 ? '9+' : unreadCount}
+                                        </span>
+                                    )}
+                                </button>
 
-                            <AnimatePresence>
-                                {isNotificationsOpen && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                        className="absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-xl border border-neutral-100 py-2 overflow-hidden"
-                                    >
-                                        <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50/50 flex justify-between items-center">
-                                            <p className="text-sm font-bold text-neutral-900">Notifications</p>
-                                            {unreadCount > 0 && (
-                                                <span onClick={markAllAsRead} className="text-[10px] uppercase font-bold text-primary cursor-pointer hover:underline">
-                                                    Tout marquer comme lu
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div className="max-h-[300px] overflow-y-auto">
-                                            {notifications.length === 0 ? (
-                                                <div className="p-6 text-center text-neutral-400 text-sm">
-                                                    Aucune notification
-                                                </div>
-                                            ) : (
-                                                notifications.map((notif) => (
-                                                    <div
-                                                        key={notif.id}
-                                                        onClick={() => !notif.isRead && markAsRead(notif.id)}
-                                                        className={`px-4 py-3 hover:bg-neutral-50 border-b border-neutral-50 last:border-0 cursor-pointer transition-colors ${!notif.isRead ? 'bg-blue-50/30' : ''}`}
-                                                    >
-                                                        <div className="flex justify-between items-start mb-1">
-                                                            <p className={`text-sm ${!notif.isRead ? 'font-bold text-black' : 'font-medium text-neutral-700'}`}>
-                                                                {typeof notif.title === 'string' ? notif.title : 'Notification'}
-                                                            </p>
-                                                            <span className="text-[10px] text-neutral-400">
-                                                                {notif.createdAt ? new Date(notif.createdAt).toLocaleDateString() : ''}
-                                                            </span>
-                                                        </div>
-                                                        <p className="text-xs text-neutral-500 line-clamp-2">
-                                                            {typeof notif.message === 'string' ? notif.message : ''}
-                                                        </p>
+                                <AnimatePresence>
+                                    {isNotificationsOpen && (
+                                        <motion.div
+                                            initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                                            transition={{ duration: 0.18 }}
+                                            className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-neutral-100 overflow-hidden"
+                                        >
+                                            <div className="px-4 py-3.5 border-b border-neutral-100 bg-neutral-50/70 flex justify-between items-center">
+                                                <p className="text-sm font-bold text-neutral-900">Notifications</p>
+                                                {unreadCount > 0 && (
+                                                    <button onClick={markAllAsRead} className="text-[11px] font-bold text-primary-600 hover:text-primary-700 hover:underline">
+                                                        Tout marquer lu
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <div className="max-h-[320px] overflow-y-auto">
+                                                {notifications.length === 0 ? (
+                                                    <div className="p-8 text-center text-neutral-400 text-sm">
+                                                        <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                                                        Aucune notification pour le moment
                                                     </div>
-                                                ))
-                                            )}
-                                        </div>
-                                        <div className="border-t border-neutral-100 py-1 text-center">
-                                            <button className="w-full px-4 py-2 text-xs font-bold text-neutral-500 hover:text-black">Voir tout l'historique</button>
-                                        </div>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-                        </div>
-
-                        {/* Profile Dropdown */}
-                        <div className="relative hidden md:block">
-                            <button
-                                onClick={() => setIsProfileOpen(!isProfileOpen)}
-                                className="flex items-center gap-2 p-2 hover:bg-black/5 rounded-full transition-colors border border-transparent aria-expanded:border-neutral-200"
-                                aria-expanded={isProfileOpen}
-                            >
-                                <User className="w-5 h-5" />
-                                {user && <span className="text-sm font-bold text-neutral-800">{user.name?.split(' ')[0]}</span>}
-                            </button>
-
-                            <AnimatePresence>
-                                {isProfileOpen && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                        className="absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-xl border border-neutral-100 py-2 overflow-hidden"
-                                    >
-                                        {user ? (
-                                            <>
-                                                <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50/50">
-                                                    <p className="text-sm font-bold text-neutral-900">{user.name}</p>
-                                                    <p className="text-xs text-neutral-500 truncate">{user.email}</p>
-                                                </div>
-                                                <div className="py-1">
-                                                    {user.role === 'admin' && (
-                                                        <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-admin'); }} className="w-full text-left px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50">Tableau de Bord Admin</button>
-                                                    )}
-                                                    {user.role === 'vendor' && (
-                                                        <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-vendor'); }} className="w-full text-left px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50">Espace Vendeur</button>
-                                                    )}
-                                                    {user.role === 'super-admin' && (
-                                                        <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-super-admin'); }} className="w-full text-left px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50">Panel Super Admin</button>
-                                                    )}
-                                                    <button onClick={() => { setIsProfileOpen(false); navigate('/orders'); }} className="w-full text-left px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 flex items-center justify-between">
-                                                        <span>Mes commandes</span>
-                                                        <span className="text-xs">📦</span>
-                                                    </button>
-                                                    <button onClick={() => { setIsProfileOpen(false); navigate('/favorites'); }} className="w-full flex items-center gap-3 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50">
-                                                        <span>Mes favoris</span>
-                                                        {favoritesCount > 0 && <span className="bg-red-500 text-white font-bold px-2 py-0.5 rounded-full text-[10px]">{favoritesCount}</span>}
-                                                    </button>
-                                                    <button onClick={() => { setIsProfileOpen(false); navigate('/profile'); }} className="w-full text-left px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50">Mon Profil & Paramètres</button>
-                                                </div>
-                                                <div className="border-t border-neutral-100 py-1">
-                                                    <button
-                                                        onClick={handleLogout}
-                                                        className="w-full text-left px-4 py-2 text-sm text-red-600 font-bold hover:bg-neutral-50"
-                                                    >
-                                                        Déconnexion
-                                                    </button>
-                                                </div>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50/50">
-                                                    <p className="text-sm font-bold text-neutral-900">Bienvenue !</p>
-                                                    <p className="text-xs text-neutral-500 truncate">Connectez-vous à votre compte</p>
-                                                </div>
-                                                <div className="py-1">
-                                                    <button
-                                                        onClick={() => { setIsProfileOpen(false); navigate('/login'); }}
-                                                        className="w-full text-left px-4 py-2 text-sm font-bold text-primary hover:bg-neutral-50"
-                                                    >
-                                                        Se connecter
-                                                    </button>
-                                                    <button
-                                                        onClick={() => { setIsProfileOpen(false); navigate('/signup'); }}
-                                                        className="w-full text-left px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
-                                                    >
-                                                        S'inscrire
-                                                    </button>
-                                                </div>
-                                            </>
-                                        )}
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-                        </div>
+                                                ) : (
+                                                    notifications.map((notif) => (
+                                                        <div
+                                                            key={notif.id}
+                                                            onClick={() => {
+                                                                if (!notif.isRead) markAsRead(notif.id);
+                                                                setIsNotificationsOpen(false);
+                                                                navigate('/orders');
+                                                            }}
+                                                            className={`px-4 py-3.5 hover:bg-neutral-50 border-b border-neutral-100 last:border-0 cursor-pointer transition-colors ${!notif.isRead ? 'bg-primary-50/40' : ''}`}
+                                                        >
+                                                            <div className="flex justify-between items-start gap-2 mb-1">
+                                                                <p className={`text-sm ${!notif.isRead ? 'font-bold text-black' : 'font-medium text-neutral-700'}`}>
+                                                                    {typeof notif.title === 'string' ? notif.title : 'Notification'}
+                                                                </p>
+                                                                <span className="text-[10px] text-neutral-400 whitespace-nowrap">
+                                                                    {notif.createdAt ? new Date(notif.createdAt).toLocaleDateString('fr-SN') : ''}
+                                                                </span>
+                                                            </div>
+                                                            <p className="text-xs text-neutral-500 line-clamp-2 leading-relaxed">
+                                                                {typeof notif.message === 'string' ? notif.message : ''}
+                                                            </p>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                            <div className="border-t border-neutral-100 p-2 bg-neutral-50/50">
+                                                <button
+                                                    onClick={() => {
+                                                        setIsNotificationsOpen(false);
+                                                        navigate('/orders');
+                                                    }}
+                                                    className="w-full py-2 text-xs font-bold text-neutral-600 hover:text-black rounded-lg hover:bg-neutral-100 transition-colors"
+                                                >
+                                                    Voir mes commandes
+                                                </button>
+                                            </div>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+                        )}
 
                         {/* Favorites Button */}
-                        <button onClick={() => navigate('/favorites')} className="relative p-2 hover:bg-black/5 rounded-full transition-colors group">
+                        <button
+                            onClick={() => navigate('/favorites')}
+                            className="relative p-2.5 hover:bg-black/5 rounded-full transition-colors group text-neutral-700 hover:text-black"
+                            aria-label="Mes favoris"
+                        >
                             <Heart className={`w-5 h-5 group-hover:scale-110 transition-transform ${favoritesCount > 0 ? 'text-red-500 fill-red-500' : ''}`} />
                             {favoritesCount > 0 && (
-                                <span className="absolute top-0 right-0 w-4 h-4 bg-red-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full">
+                                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full ring-2 ring-white">
                                     {favoritesCount}
                                 </span>
                             )}
                         </button>
 
-                        {/* Cart Button */}
-                        <button onClick={() => navigate('/cart')} className="relative p-2 hover:bg-black/5 rounded-full transition-colors group">
+                        {/* Cart Button -> ouvre le CartDrawer */}
+                        <button
+                            onClick={() => (onCartClick ? onCartClick() : navigate('/cart'))}
+                            className="relative p-2.5 hover:bg-black/5 rounded-full transition-colors group text-neutral-700 hover:text-black"
+                            aria-label="Mon panier"
+                        >
                             <ShoppingBag className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                            {cartCount > 0 && (
-                                <span className="absolute top-0 right-0 w-4 h-4 bg-primary text-white text-[10px] font-bold flex items-center justify-center rounded-full">
-                                    {cartCount}
-                                </span>
-                            )}
+                            <AnimatePresence>
+                                {cartCount > 0 && (
+                                    <motion.span
+                                        key={cartCount}
+                                        initial={{ scale: 0.5 }}
+                                        animate={{ scale: 1 }}
+                                        className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-black text-white text-[10px] font-bold flex items-center justify-center rounded-full ring-2 ring-white"
+                                    >
+                                        {cartCount}
+                                    </motion.span>
+                                )}
+                            </AnimatePresence>
                         </button>
 
+                        {/* Profile Dropdown (Desktop) */}
+                        <div className="relative hidden md:block ml-1">
+                            {user ? (
+                                <button
+                                    onClick={() => {
+                                        setIsProfileOpen(!isProfileOpen);
+                                        setIsNotificationsOpen(false);
+                                    }}
+                                    className="flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 bg-neutral-100/90 hover:bg-neutral-200/80 rounded-full transition-colors border border-transparent aria-expanded:border-neutral-300"
+                                    aria-expanded={isProfileOpen}
+                                >
+                                    <div className="w-7 h-7 rounded-full bg-black text-white text-xs font-bold flex items-center justify-center uppercase">
+                                        {user.name ? user.name.substring(0, 2) : 'U'}
+                                    </div>
+                                    <span className="text-xs font-bold text-neutral-800 max-w-[90px] truncate">
+                                        {user.name?.split(' ')[0]}
+                                    </span>
+                                </button>
+                            ) : (
+                                <button
+                                    onClick={() => navigate('/login')}
+                                    className="flex items-center gap-2 px-4 py-2 bg-black text-white hover:bg-neutral-800 rounded-full text-xs font-bold transition-all shadow-sm"
+                                >
+                                    <User className="w-3.5 h-3.5" />
+                                    <span>Connexion</span>
+                                </button>
+                            )}
+
+                            <AnimatePresence>
+                                {isProfileOpen && user && (
+                                    <motion.div
+                                        initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                                        transition={{ duration: 0.18 }}
+                                        className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-neutral-100 py-2 overflow-hidden"
+                                    >
+                                        <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50/70">
+                                            <p className="text-sm font-bold text-neutral-900 truncate">{user.name}</p>
+                                            <p className="text-xs text-neutral-500 truncate">{user.email}</p>
+                                        </div>
+                                        <div className="py-1.5 px-1.5 space-y-0.5">
+                                            {user.role === 'admin' && (
+                                                <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-admin'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                    <LayoutDashboard className="w-4 h-4 text-primary-600" /> Tableau de Bord Admin
+                                                </button>
+                                            )}
+                                            {user.role === 'vendor' && (
+                                                <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-vendor'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                    <Store className="w-4 h-4 text-primary-600" /> Espace Vendeur
+                                                </button>
+                                            )}
+                                            {user.role === 'super-admin' && (
+                                                <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-super-admin'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                    <ShieldCheck className="w-4 h-4 text-primary-600" /> Panel Super Admin
+                                                </button>
+                                            )}
+                                            <button onClick={() => { setIsProfileOpen(false); navigate('/orders'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                <Package className="w-4 h-4 text-neutral-400" /> Mes commandes
+                                            </button>
+                                            <button onClick={() => { setIsProfileOpen(false); navigate('/favorites'); }} className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                <span className="flex items-center gap-2.5">
+                                                    <Heart className="w-4 h-4 text-neutral-400" /> Mes favoris
+                                                </span>
+                                                {favoritesCount > 0 && (
+                                                    <span className="bg-red-500 text-white font-bold px-2 py-0.5 rounded-full text-[10px]">{favoritesCount}</span>
+                                                )}
+                                            </button>
+                                            <button onClick={() => { setIsProfileOpen(false); navigate('/profile'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                <User className="w-4 h-4 text-neutral-400" /> Mon Profil
+                                            </button>
+                                        </div>
+                                        <div className="border-t border-neutral-100 pt-1.5 px-1.5">
+                                            <button
+                                                onClick={handleLogout}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-red-600 font-bold hover:bg-red-50 transition-colors"
+                                            >
+                                                <LogOut className="w-4 h-4" /> Déconnexion
+                                            </button>
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
+
+                        {/* Mobile Menu Trigger */}
                         <button
-                            className="md:hidden p-2"
+                            className="lg:hidden p-2.5 rounded-full hover:bg-black/5 transition-colors text-neutral-800"
                             onClick={() => setIsMobileMenuOpen(true)}
+                            aria-label="Ouvrir le menu"
                         >
-                            <Menu className="w-6 h-6" />
+                            <Menu className="w-5 h-5" />
                         </button>
                     </div>
                 </div>
@@ -337,27 +442,28 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[60] bg-white/95 backdrop-blur-xl flex flex-col items-center pt-32 px-6"
+                        className="fixed inset-0 z-[70] bg-white/95 backdrop-blur-2xl flex flex-col items-center pt-24 sm:pt-32 px-6"
                     >
                         <button
                             onClick={() => setIsSearchOpen(false)}
-                            className="absolute top-8 right-8 p-2 rounded-full hover:bg-neutral-100"
+                            className="absolute top-6 right-6 p-3 rounded-full bg-neutral-100 hover:bg-neutral-200 transition-colors"
+                            aria-label="Fermer la recherche"
                         >
-                            <X className="w-8 h-8 text-neutral-500" />
+                            <X className="w-6 h-6 text-neutral-700" />
                         </button>
 
                         <motion.div
-                            initial={{ scale: 0.9, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ delay: 0.1 }}
+                            initial={{ y: 20, opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            transition={{ duration: 0.25 }}
                             className="w-full max-w-3xl"
                         >
                             <div className="relative">
-                                <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-8 h-8 text-neutral-300" />
+                                <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-6 h-6 sm:w-7 sm:h-7 text-neutral-400" />
                                 <input
                                     type="text"
-                                    placeholder="Rechercher un produit..."
-                                    className="w-full bg-transparent border-b-2 border-neutral-100 text-4xl md:text-5xl font-display font-medium py-6 pl-20 pr-6 outline-none placeholder:text-neutral-200 text-neutral-900 focus:border-primary transition-colors"
+                                    placeholder="Rechercher un produit, une marque..."
+                                    className="w-full bg-neutral-50 border-2 border-neutral-200 rounded-2xl text-xl sm:text-3xl font-display font-medium py-4 sm:py-5 pl-14 sm:pl-16 pr-12 outline-none placeholder:text-neutral-300 text-neutral-900 focus:border-black focus:bg-white transition-all"
                                     autoFocus
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -371,16 +477,25 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
                                         }
                                     }}
                                 />
+                                {searchQuery && (
+                                    <button
+                                        onClick={() => setSearchQuery('')}
+                                        className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-neutral-400 hover:text-black hover:bg-neutral-200/70"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                )}
                             </div>
 
-                            <div className="mt-12">
-                                <p className="text-sm font-bold text-neutral-400 uppercase tracking-widest mb-6">
-                                    {searchQuery ? (isSearching ? "Recherche en cours..." : "Correspondances") : "Suggestions"}
+                            <div className="mt-8">
+                                <p className="text-xs font-bold text-neutral-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                    <Sparkles className="w-3.5 h-3.5" />
+                                    {searchQuery ? (isSearching ? "Recherche en cours..." : "Résultats suggérés") : "Recherches populaires"}
                                 </p>
-                                
+
                                 {!searchQuery ? (
-                                    <div className="flex flex-wrap gap-3">
-                                        {['iPhone 15 Pro', 'AirPods Max', 'MacBook Air', 'PS5 Slim', 'Nike Dunk Low'].map(tag => (
+                                    <div className="flex flex-wrap gap-2.5">
+                                        {['iPhone', 'Samsung', 'AirPods', 'MacBook', 'Nike', 'Montre'].map(tag => (
                                             <button
                                                 key={tag}
                                                 onClick={() => {
@@ -388,14 +503,14 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
                                                     if (onSearch) onSearch(tag);
                                                     setIsSearchOpen(false);
                                                 }}
-                                                className="px-6 py-3 rounded-full bg-neutral-50 hover:bg-neutral-100 text-neutral-600 font-medium transition-colors"
+                                                className="px-5 py-2.5 rounded-full bg-neutral-100 hover:bg-black hover:text-white text-neutral-700 text-sm font-semibold transition-all"
                                             >
                                                 {tag}
                                             </button>
                                         ))}
                                     </div>
                                 ) : (
-                                    <div className="flex flex-col gap-4 max-h-[40vh] overflow-y-auto pr-4">
+                                    <div className="flex flex-col gap-2 max-h-[45vh] overflow-y-auto pr-2">
                                         {suggestions.length > 0 ? suggestions.map(product => (
                                             <button
                                                 key={product.id}
@@ -403,31 +518,32 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
                                                     setIsSearchOpen(false);
                                                     navigate(`/product/${product.id}`);
                                                 }}
-                                                className="flex items-center gap-4 p-3 rounded-2xl hover:bg-neutral-50 transition-colors w-full text-left"
+                                                className="flex items-center gap-4 p-3 rounded-2xl hover:bg-neutral-100/80 transition-colors w-full text-left group"
                                             >
-                                                <div className="h-16 w-16 rounded-xl bg-neutral-100 overflow-hidden flex-shrink-0">
+                                                <div className="h-14 w-14 rounded-xl bg-neutral-100 overflow-hidden flex-shrink-0 border border-neutral-200/60">
                                                     <img src={getAssetUrl(product.image)} alt={product.name} className="w-full h-full object-cover" />
                                                 </div>
-                                                <div className="flex-1">
-                                                    <h4 className="font-bold text-black text-lg">{product.name}</h4>
-                                                    <p className="text-sm text-neutral-500 uppercase font-medium">{typeof product.category === 'string' ? product.category : (product.category?.name || 'Catégorie')}</p>
+                                                <div className="flex-1 min-w-0">
+                                                    <h4 className="font-bold text-neutral-900 text-base truncate group-hover:text-primary-600 transition-colors">{product.name}</h4>
+                                                    <p className="text-xs text-neutral-500 uppercase font-semibold">{typeof product.category === 'string' ? product.category : (product.category?.name || 'Catégorie')}</p>
                                                 </div>
-                                                <div className="font-bold text-black whitespace-nowrap">
-                                                    {new Intl.NumberFormat('fr-SN', { style: 'currency', currency: 'XOF', minimumFractionDigits: 0 }).format(product.price)}
+                                                <div className="font-bold text-sm text-neutral-900 whitespace-nowrap">
+                                                    {new Intl.NumberFormat('fr-SN', { maximumFractionDigits: 0 }).format(product.price)} FCFA
                                                 </div>
                                             </button>
                                         )) : !isSearching && (
-                                            <p className="text-neutral-500">Aucune correspondance trouvée pour "{searchQuery}".</p>
+                                            <p className="text-neutral-500 text-sm py-4">Aucune correspondance trouvée pour "{searchQuery}".</p>
                                         )}
                                         {suggestions.length > 0 && (
-                                            <button 
+                                            <button
                                                 onClick={() => {
                                                     if (onSearch) onSearch(searchQuery);
                                                     setIsSearchOpen(false);
                                                 }}
-                                                className="mt-4 text-center text-sm font-bold text-primary hover:underline"
+                                                className="mt-3 py-3 rounded-xl bg-black text-white text-sm font-bold hover:bg-neutral-800 transition-colors flex items-center justify-center gap-2"
                                             >
-                                                Voir tous les résultats pour "{searchQuery}"
+                                                <span>Voir tous les résultats pour "{searchQuery}"</span>
+                                                <ArrowRight className="w-4 h-4" />
                                             </button>
                                         )}
                                     </div>
@@ -438,39 +554,110 @@ const Navbar = ({ cartCount, favoritesCount = 0, onCartClick, onSearch, transpar
                 )}
             </AnimatePresence>
 
-            {/* Mobile Menu Overlay */}
+            {/* Mobile Menu Drawer */}
             <AnimatePresence>
                 {isMobileMenuOpen && (
-                    <motion.div
-                        initial={{ opacity: 0, x: '100%' }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: '100%' }}
-                        transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                        className="fixed inset-0 bg-white z-[60] p-6 flex flex-col"
-                    >
-                        <div className="flex justify-between items-center mb-10">
-                            <span className="text-2xl font-bold">Menu</span>
-                            <button onClick={() => setIsMobileMenuOpen(false)}><X className="w-8 h-8" /></button>
-                        </div>
+                    <>
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setIsMobileMenuOpen(false)}
+                            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[65]"
+                        />
+                        <motion.div
+                            initial={{ x: '100%' }}
+                            animate={{ x: 0 }}
+                            exit={{ x: '100%' }}
+                            transition={{ type: "spring", damping: 28, stiffness: 260 }}
+                            className="fixed top-0 right-0 bottom-0 w-full max-w-xs bg-white z-[70] p-6 flex flex-col shadow-2xl overflow-y-auto"
+                        >
+                            <div className="flex justify-between items-center pb-5 border-b border-neutral-100">
+                                <span className="text-xl font-display font-bold">
+                                    Jaay<span className="text-primary-600">Ma</span>.
+                                </span>
+                                <button onClick={() => setIsMobileMenuOpen(false)} className="p-2 rounded-full hover:bg-neutral-100">
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
 
-                        <div className="flex flex-col gap-6 text-2xl font-medium">
-                            <Link to="/shop" onClick={() => setIsMobileMenuOpen(false)} className="border-b border-gray-100 pb-4">Nouveautés</Link>
-                            <Link to="/shop?category=hommes" onClick={() => setIsMobileMenuOpen(false)} className="border-b border-gray-100 pb-4">Hommes</Link>
-                            <Link to="/shop?category=femmes" onClick={() => setIsMobileMenuOpen(false)} className="border-b border-gray-100 pb-4">Femmes</Link>
-                            <Link to="/shop?category=technologie" onClick={() => setIsMobileMenuOpen(false)} className="border-b border-gray-100 pb-4">Technologie</Link>
-                            {user ? (
-                                <>
-                                    <button onClick={() => { setIsMobileMenuOpen(false); setIsProfileOpen(true); }} className="text-left font-bold py-2">Mon Compte</button>
-                                    <button onClick={() => { setIsMobileMenuOpen(false); handleLogout(); }} className="text-left border-t border-gray-100 font-bold pt-4 text-red-500">Déconnexion</button>
-                                </>
-                            ) : (
-                                <>
-                                    <button onClick={() => { setIsMobileMenuOpen(false); navigate('/login'); }} className="text-left font-bold text-primary">Connexion</button>
-                                    <button onClick={() => { setIsMobileMenuOpen(false); navigate('/signup'); }} className="text-left font-bold border-t border-gray-100 pt-4">Créer un compte</button>
-                                </>
+                            {user && (
+                                <div className="mt-5 p-4 rounded-2xl bg-neutral-50 border border-neutral-100 flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-full bg-black text-white font-bold flex items-center justify-center uppercase shrink-0">
+                                        {user.name ? user.name.substring(0, 2) : 'U'}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="font-bold text-sm text-neutral-900 truncate">{user.name}</p>
+                                        <p className="text-xs text-neutral-500 truncate">{user.email}</p>
+                                    </div>
+                                </div>
                             )}
-                        </div>
-                    </motion.div>
+
+                            <div className="mt-6 flex flex-col gap-1">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 px-3 mb-1">Explorer</p>
+                                {navLinks.map((link) => (
+                                    <Link
+                                        key={link.label}
+                                        to={link.to}
+                                        onClick={() => setIsMobileMenuOpen(false)}
+                                        className="px-3 py-3 rounded-xl text-base font-semibold text-neutral-800 hover:bg-neutral-100 transition-colors"
+                                    >
+                                        {link.label}
+                                    </Link>
+                                ))}
+                            </div>
+
+                            <div className="mt-6 pt-5 border-t border-neutral-100 flex flex-col gap-1">
+                                {user ? (
+                                    <>
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 px-3 mb-1">Mon Espace</p>
+                                        {user.role === 'admin' && (
+                                            <button onClick={() => { setIsMobileMenuOpen(false); navigate('/dashboard-admin'); }} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-primary-600 hover:bg-primary-50">
+                                                <LayoutDashboard className="w-4 h-4" /> Dashboard Admin
+                                            </button>
+                                        )}
+                                        {user.role === 'vendor' && (
+                                            <button onClick={() => { setIsMobileMenuOpen(false); navigate('/dashboard-vendor'); }} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-primary-600 hover:bg-primary-50">
+                                                <Store className="w-4 h-4" /> Espace Vendeur
+                                            </button>
+                                        )}
+                                        {user.role === 'super-admin' && (
+                                            <button onClick={() => { setIsMobileMenuOpen(false); navigate('/dashboard-super-admin'); }} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-primary-600 hover:bg-primary-50">
+                                                <ShieldCheck className="w-4 h-4" /> Super Admin
+                                            </button>
+                                        )}
+                                        <button onClick={() => { setIsMobileMenuOpen(false); navigate('/orders'); }} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100">
+                                            <Package className="w-4 h-4 text-neutral-400" /> Mes commandes
+                                        </button>
+                                        <button onClick={() => { setIsMobileMenuOpen(false); navigate('/favorites'); }} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100">
+                                            <Heart className="w-4 h-4 text-neutral-400" /> Mes favoris ({favoritesCount})
+                                        </button>
+                                        <button onClick={() => { setIsMobileMenuOpen(false); navigate('/profile'); }} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100">
+                                            <User className="w-4 h-4 text-neutral-400" /> Mon Profil
+                                        </button>
+                                        <button onClick={handleLogout} className="mt-3 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50">
+                                            <LogOut className="w-4 h-4" /> Déconnexion
+                                        </button>
+                                    </>
+                                ) : (
+                                    <div className="space-y-2.5 pt-2">
+                                        <button
+                                            onClick={() => { setIsMobileMenuOpen(false); navigate('/login'); }}
+                                            className="w-full py-3 rounded-full bg-black text-white text-sm font-bold"
+                                        >
+                                            Se connecter
+                                        </button>
+                                        <button
+                                            onClick={() => { setIsMobileMenuOpen(false); navigate('/signup'); }}
+                                            className="w-full py-3 rounded-full border border-neutral-200 text-neutral-900 text-sm font-bold"
+                                        >
+                                            Créer un compte
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </motion.div>
+                    </>
                 )}
             </AnimatePresence>
         </>
