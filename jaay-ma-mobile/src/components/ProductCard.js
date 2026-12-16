@@ -1,22 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { getImageUrl } from '../utils/helpers';
-
-// Définition des couleurs calquées sur le thème Tailwind "Jaay-Ma"
-const COLORS = {
-    white: '#ffffff',
-    primary: 'hsl(221.2, 83.2%, 53.3%)', // Bleu par défaut Tailwind/Radix de jaay-ma-app
-    surface50: '#f9fafb',
-    surface100: '#f3f4f6',
-    surface200: '#e5e7eb',
-    surface400: '#9ca3af',
-    surface500: '#6b7280',
-    surface900: '#111827',
-    accentRed: '#ef4444', // Rouge des promos "accent-red"
-    accentGreen: '#22c55e', // Vert "En stock" "accent-green"
-    yellow: '#facc15', // Étoiles
-};
+import { COLORS } from '../constants/theme';
+import { getImageUrl, formatPrice } from '../utils/helpers';
+import { useToast } from '../context/ToastContext';
 
 const ProductCardMobile = ({
     product,
@@ -25,100 +12,118 @@ const ProductCardMobile = ({
     onAddToWishlist,
     isWishlisted = false
 }) => {
-    // Formatage du prix
-    const formatPrice = (price) => {
-        return new Intl.NumberFormat('fr-SN', {
-            style: 'currency',
-            currency: 'XOF',
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0,
-        }).format(price).replace('XOF', 'FCFA');
-    };
+    const toast = useToast();
+    const [justAdded, setJustAdded] = useState(false);
 
-    // Calcul du % de réduction
-    const getDiscountPercent = () => {
-        if (product.originalPrice > product.price) {
-            return Math.round((1 - product.price / product.originalPrice) * 100);
-        }
-        return 0;
-    };
+    if (!product) return null;
 
-    // Rendu des étoiles
-    const renderStars = (rating = 0) => {
-        const stars = [];
-        const fullStars = Math.floor(rating);
-        const hasHalfStar = rating - fullStars >= 0.5;
+    const outOfStock = product.inStock === false || product.stock === 0;
+    const oldPrice = product.originalPrice || product.oldPrice;
+    const hasDiscount = oldPrice && oldPrice > product.price;
+    const discountPercent = hasDiscount ? Math.round((1 - product.price / oldPrice) * 100) : 0;
 
-        for (let i = 0; i < 5; i++) {
-            if (i < fullStars) {
-                stars.push(<Ionicons key={i} name="star" size={12} color={COLORS.yellow} />);
-            } else if (i === fullStars && hasHalfStar) {
-                stars.push(<Ionicons key={i} name="star-half" size={12} color={COLORS.yellow} />);
-            } else {
-                stars.push(<Ionicons key={i} name="star-outline" size={12} color={COLORS.surface200} />);
-            }
-        }
-        return stars;
+    const handleQuickAdd = () => {
+        if (outOfStock || !onAddToCart) return;
+        onAddToCart(product);
+        setJustAdded(true);
+        toast.success(`"${product.name}" ajouté au panier`);
+        setTimeout(() => setJustAdded(false), 1100);
     };
 
     return (
         <TouchableOpacity
             style={styles.card}
             onPress={onPress}
-            activeOpacity={0.9}
+            activeOpacity={0.92}
         >
-            {/* Conteneur Image */}
+            {/* Image Container */}
             <View style={styles.imageContainer}>
                 <Image
                     source={{ uri: getImageUrl(product.image || product.imageUrl || product.images?.[0]) }}
-                    style={styles.image}
-                    resizeMode="contain"
+                    style={[styles.image, outOfStock && { opacity: 0.5 }]}
+                    resizeMode="cover"
                 />
 
-                {/* Badge Promo */}
-                {getDiscountPercent() > 0 && (
-                    <View style={styles.discountBadge}>
-                        <Text style={styles.discountText}>-{getDiscountPercent()}%</Text>
-                    </View>
-                )}
+                {/* Top Left Badges */}
+                <View style={styles.badgeStack}>
+                    {outOfStock ? (
+                        <View style={styles.outOfStockBadge}>
+                            <Text style={styles.badgeText}>ÉPUISÉ</Text>
+                        </View>
+                    ) : (
+                        <>
+                            {discountPercent > 0 && (
+                                <View style={styles.discountBadge}>
+                                    <Text style={styles.badgeText}>-{discountPercent}%</Text>
+                                </View>
+                            )}
+                            {product.isFeatured && !discountPercent && (
+                                <View style={styles.featuredBadge}>
+                                    <Text style={styles.featuredBadgeText}>POPULAIRE</Text>
+                                </View>
+                            )}
+                        </>
+                    )}
+                </View>
 
-                {/* Bouton Favoris (en haut à droite) */}
-                <TouchableOpacity
-                    style={styles.wishlistBtnTop}
-                    onPress={onAddToWishlist}
-                    activeOpacity={0.8}
-                >
-                    <Ionicons
-                        name={isWishlisted ? "heart" : "heart-outline"}
-                        size={18}
-                        color={isWishlisted ? COLORS.accentRed : COLORS.surface500}
-                    />
-                </TouchableOpacity>
+                {/* Wishlist Heart Button */}
+                {onAddToWishlist && (
+                    <TouchableOpacity
+                        style={[styles.wishlistBtnTop, isWishlisted && styles.wishlistBtnActive]}
+                        onPress={onAddToWishlist}
+                        activeOpacity={0.8}
+                    >
+                        <Ionicons
+                            name={isWishlisted ? 'heart' : 'heart-outline'}
+                            size={17}
+                            color={isWishlisted ? COLORS.accentRed : COLORS.neutral600}
+                        />
+                    </TouchableOpacity>
+                )}
             </View>
 
-            {/* Contenu Texte */}
+            {/* Body */}
             <View style={styles.contentContainer}>
-                {product.brand && (
-                    <Text style={styles.brand}>{product.brand}</Text>
-                )}
+                <View style={styles.metaRow}>
+                    <Text style={styles.brand} numberOfLines={1}>
+                        {(product.brand || product.category || 'Jaay-Ma').toUpperCase()}
+                    </Text>
+                    {product.rating > 0 && (
+                        <View style={styles.ratingPill}>
+                            <Ionicons name="star" size={10} color={COLORS.accentAmber} />
+                            <Text style={styles.ratingText}>{Number(product.rating).toFixed(1)}</Text>
+                        </View>
+                    )}
+                </View>
 
-                <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail">
+                <Text style={styles.name} numberOfLines={2}>
                     {product.name}
                 </Text>
 
-                {/* Notes (Rating) */}
-                <View style={styles.ratingContainer}>
-                    <View style={styles.starsWrapper}>
-                        {renderStars(product.rating || 5)}
+                <View style={styles.bottomRow}>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.price} numberOfLines={1}>
+                            {formatPrice(product.price)}
+                        </Text>
+                        {hasDiscount && (
+                            <Text style={styles.originalPrice} numberOfLines={1}>
+                                {formatPrice(oldPrice)}
+                            </Text>
+                        )}
                     </View>
-                    <Text style={styles.reviewsCount}>({product.reviews || 0})</Text>
-                </View>
 
-                {/* Prix */}
-                <View style={styles.priceContainer}>
-                    <Text style={styles.price}>{formatPrice(product.price)}</Text>
-                    {product.originalPrice > product.price && (
-                        <Text style={styles.originalPrice}>{formatPrice(product.originalPrice)}</Text>
+                    {!outOfStock && onAddToCart && (
+                        <TouchableOpacity
+                            style={[styles.addBtn, justAdded && styles.addBtnAdded]}
+                            onPress={handleQuickAdd}
+                            activeOpacity={0.85}
+                        >
+                            <Ionicons
+                                name={justAdded ? 'checkmark' : 'bag-add-outline'}
+                                size={16}
+                                color={COLORS.white}
+                            />
+                        </TouchableOpacity>
                     )}
                 </View>
             </View>
@@ -129,103 +134,155 @@ const ProductCardMobile = ({
 const styles = StyleSheet.create({
     card: {
         backgroundColor: COLORS.white,
-        borderRadius: 8,
+        borderRadius: 20,
         borderWidth: 1,
-        borderColor: COLORS.surface200,
-        margin: 1,
+        borderColor: COLORS.neutral200,
+        overflow: 'hidden',
         flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.04,
+        shadowRadius: 8,
+        elevation: 2,
     },
     imageContainer: {
         width: '100%',
-        aspectRatio: 1, // Carré "aspect-square"
-        backgroundColor: COLORS.surface50,
-        borderTopLeftRadius: 8,
-        borderTopRightRadius: 8,
+        aspectRatio: 0.9,
+        backgroundColor: COLORS.ivory,
         position: 'relative',
         overflow: 'hidden',
-        padding: 10,
     },
     image: {
         width: '100%',
         height: '100%',
     },
-    discountBadge: {
+    badgeStack: {
         position: 'absolute',
         top: 8,
         left: 8,
-        backgroundColor: COLORS.accentRed,
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
+        gap: 4,
     },
-    discountText: {
+    discountBadge: {
+        backgroundColor: COLORS.accentRed,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 99,
+    },
+    outOfStockBadge: {
+        backgroundColor: COLORS.black,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 99,
+    },
+    featuredBadge: {
+        backgroundColor: 'rgba(255,255,255,0.94)',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 99,
+    },
+    badgeText: {
         color: COLORS.white,
         fontSize: 10,
-        fontWeight: 'bold',
+        fontWeight: '800',
     },
-    contentContainer: {
-        padding: 12,
-        flex: 1,
-    },
-    brand: {
-        fontSize: 12,
-        color: COLORS.surface500,
-        marginBottom: 4,
-    },
-    name: {
-        fontSize: 14,
-        fontWeight: '500', // font-medium
-        color: COLORS.surface900,
-        lineHeight: 20,
-        marginBottom: 6,
-    },
-    ratingContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 8,
-    },
-    starsWrapper: {
-        flexDirection: 'row',
-        marginRight: 4,
-    },
-    reviewsCount: {
-        fontSize: 10,
-        color: COLORS.surface400,
-    },
-    priceContainer: {
-        flexDirection: 'row',
-        alignItems: 'baseline',
-        marginTop: 'auto', // Pousse vers le bas
-    },
-    price: {
-        fontSize: 15,
-        fontWeight: 'bold',
-        color: COLORS.surface900,
-        marginRight: 3,
-    },
-    originalPrice: {
-        fontSize: 11,
-        color: COLORS.surface400,
-        textDecorationLine: 'line-through',
+    featuredBadgeText: {
+        color: COLORS.black,
+        fontSize: 9,
+        fontWeight: '800',
+        letterSpacing: 0.4,
     },
     wishlistBtnTop: {
         position: 'absolute',
         top: 8,
         right: 8,
-        backgroundColor: COLORS.white,
-        width: 30,
-        height: 30,
-        borderRadius: 15,
+        backgroundColor: 'rgba(255,255,255,0.92)',
+        width: 32,
+        height: 32,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 4,
         elevation: 2,
-    }
+    },
+    wishlistBtnActive: {
+        backgroundColor: '#FFF1F2',
+    },
+    contentContainer: {
+        padding: 12,
+        flex: 1,
+        justifyContent: 'space-between',
+    },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 4,
+        gap: 4,
+    },
+    brand: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: COLORS.neutral400,
+        letterSpacing: 0.6,
+        flex: 1,
+    },
+    ratingPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFFBEB',
+        paddingHorizontal: 5,
+        paddingVertical: 2,
+        borderRadius: 6,
+        gap: 2,
+    },
+    ratingText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: COLORS.text,
+    },
+    name: {
+        fontFamily: 'PlusJakartaSans_600SemiBold',
+        fontSize: 13,
+        fontWeight: '700',
+        color: COLORS.text,
+        lineHeight: 18,
+        marginBottom: 10,
+    },
+    bottomRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingTop: 8,
+        borderTopWidth: 1,
+        borderTopColor: COLORS.neutral100,
+        gap: 6,
+    },
+    price: {
+        fontFamily: 'PlusJakartaSans_700Bold',
+        fontSize: 14,
+        fontWeight: '800',
+        color: COLORS.black,
+    },
+    originalPrice: {
+        fontSize: 10,
+        color: COLORS.neutral400,
+        textDecorationLine: 'line-through',
+        marginTop: 1,
+    },
+    addBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: COLORS.black,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    addBtnAdded: {
+        backgroundColor: COLORS.accentGreen,
+    },
 });
 
 export default ProductCardMobile;

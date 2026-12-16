@@ -1,28 +1,48 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const CartContext = createContext();
+const CART_STORAGE_KEY = 'jaayma_mobile_cart';
 
 export const CartProvider = ({ children }) => {
     const [cartItems, setCartItems] = useState([]);
 
+    useEffect(() => {
+        const loadCart = async () => {
+            try {
+                const raw = await AsyncStorage.getItem(CART_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) setCartItems(parsed);
+                }
+            } catch (e) {
+                console.log('Erreur chargement panier:', e);
+            }
+        };
+        loadCart();
+    }, []);
+
+    useEffect(() => {
+        AsyncStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems)).catch(() => {});
+    }, [cartItems]);
+
     const addToCart = (product, quantityToAdd = 1) => {
+        const targetId = product.id || product._id;
         setCartItems(prevItems => {
-            const existingItem = prevItems.find(item => item.id === product.id || item._id === product._id);
+            const existingItem = prevItems.find(item => (item.id || item._id) === targetId);
             if (existingItem) {
-                // S'il existe déjà, on augmente de la quantité choisie
                 return prevItems.map(item =>
-                    (item.id === product.id || item._id === product._id)
+                    (item.id || item._id) === targetId
                         ? { ...item, quantity: item.quantity + quantityToAdd }
                         : item
                 );
             }
-            // Sinon on l'ajoute avec la quantité spécifiée
             return [...prevItems, { ...product, quantity: quantityToAdd }];
         });
     };
 
     const removeFromCart = (productId) => {
-        setCartItems(prevItems => prevItems.filter(item => item.id !== productId && item._id !== productId));
+        setCartItems(prevItems => prevItems.filter(item => (item.id || item._id) !== productId));
     };
 
     const updateQuantity = (productId, newQuantity) => {
@@ -32,7 +52,7 @@ export const CartProvider = ({ children }) => {
         }
         setCartItems(prevItems =>
             prevItems.map(item =>
-                (item.id === productId || item._id === productId)
+                (item.id || item._id) === productId
                     ? { ...item, quantity: newQuantity }
                     : item
             )
@@ -43,8 +63,8 @@ export const CartProvider = ({ children }) => {
         setCartItems([]);
     };
 
-    const cartTotal = cartItems.reduce((total, item) => total + (item.price * item.quantity), 0);
-    const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
+    const cartTotal = cartItems.reduce((total, item) => total + ((Number(item.price) || 0) * (item.quantity || 1)), 0);
+    const cartCount = cartItems.reduce((count, item) => count + (item.quantity || 1), 0);
 
     return (
         <CartContext.Provider value={{
