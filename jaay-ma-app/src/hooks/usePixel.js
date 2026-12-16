@@ -3,10 +3,11 @@ import { useLocation } from 'react-router-dom';
 import ReactPixel from 'react-facebook-pixel';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const DEFAULT_PIXEL_ID = process.env.REACT_APP_META_PIXEL_ID || '1451945468978639';
 
 /**
  * Hook centralise pour le Meta Pixel (Facebook Pixel).
- * - Initialise le Pixel depuis les SystemSettings (public, sans auth)
+ * - Initialise immediatement avec l'ID par defaut puis synchronise avec SystemSettings
  * - Declenche PageView a chaque changement de route (SPA fix)
  * - Fonctionne pour tous les visiteurs, connectes ou non
  */
@@ -17,27 +18,39 @@ export function usePixel() {
 
   useEffect(() => {
     if (initialized.current) return;
-    const initPixel = async () => {
+
+    const bootPixel = (id) => {
+      if (!id || id.trim() === '' || pixelIdRef.current === id.trim()) return;
+      pixelIdRef.current = id.trim();
+      ReactPixel.init(pixelIdRef.current, undefined, {
+        autoConfig: true,
+        debug: process.env.NODE_ENV === 'development',
+      });
+      if (!initialized.current) {
+        ReactPixel.pageView();
+        initialized.current = true;
+      }
+    };
+
+    // Initialisation immediate sans attendre le reveil du backend Render
+    if (DEFAULT_PIXEL_ID) {
+      bootPixel(DEFAULT_PIXEL_ID);
+    }
+
+    const syncPixelFromSettings = async () => {
       try {
         const res = await fetch(`${API}/api/settings`);
         if (!res.ok) return;
         const settings = await res.json();
         const pixelId = settings?.metaPixelId;
         if (pixelId && pixelId.trim() !== '') {
-          pixelIdRef.current = pixelId.trim();
-          ReactPixel.init(pixelIdRef.current, undefined, {
-            autoConfig: true,
-            debug: process.env.NODE_ENV === 'development',
-          });
-          ReactPixel.pageView();
-          initialized.current = true;
-          console.log('[Pixel] Initialise avec ID:', pixelIdRef.current);
+          bootPixel(pixelId);
         }
       } catch (err) {
         console.warn('[Pixel] Impossible de charger les settings:', err.message);
       }
     };
-    initPixel();
+    syncPixelFromSettings();
   }, []);
 
   useEffect(() => {

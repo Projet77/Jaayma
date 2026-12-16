@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getAssetUrl } from '../utils/assetUtils';
+import { trackInitiateCheckout, trackPurchase } from '../hooks/usePixel';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
@@ -82,6 +83,7 @@ const CheckoutPage = ({ cart = [], setCart, formatPrice }) => {
       setErrorMessage('Veuillez renseigner votre numéro de téléphone.');
       return;
     }
+    trackInitiateCheckout(cart, cartSubtotal);
     setCheckoutStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -129,7 +131,11 @@ const CheckoutPage = ({ cart = [], setCart, formatPrice }) => {
         throw new Error(data.message || "Erreur lors de l'enregistrement de votre commande.");
       }
 
+      const orderedItems = [...cart];
       setConfirmedOrder(data);
+
+      // Suivi de conversion Meta Pixel (Purchase) avec le montant valide par le serveur
+      trackPurchase(orderedItems, data.totalPrice || cartSubtotal, data.orderId);
 
       if (setCart) {
         setCart([]);
