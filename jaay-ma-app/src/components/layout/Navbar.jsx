@@ -14,7 +14,8 @@ import {
     Store,
     ShieldCheck,
     ArrowRight,
-    Sparkles
+    Sparkles,
+    Truck
 } from 'lucide-react';
 import { getAssetUrl } from '../../utils/assetUtils';
 import { useAuth } from '../../context/AuthContext';
@@ -24,6 +25,7 @@ import { trackSearch } from '../../hooks/usePixel';
 
 const Navbar = ({ cartCount = 0, favoritesCount = 0, onCartClick, onSearch, transparent = false }) => {
     const [isScrolled, setIsScrolled] = useState(false);
+    const [showAnnouncement, setShowAnnouncement] = useState(true);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -45,14 +47,18 @@ const Navbar = ({ cartCount = 0, favoritesCount = 0, onCartClick, onSearch, tran
     };
 
     useEffect(() => {
-        const handleScroll = () => setIsScrolled(window.scrollY > 20);
+        const handleScroll = () => setIsScrolled(window.scrollY > 24);
         window.addEventListener('scroll', handleScroll, { passive: true });
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
-    // Fermer Search Overlay ou Menu Mobile avec Échap
+    // Raccourcis clavier : Ctrl+K / Cmd+K ouvre la recherche, Échap ferme tout
     useEffect(() => {
         const handleKeyDown = (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setIsSearchOpen((prev) => !prev);
+            }
             if (e.key === 'Escape') {
                 setIsSearchOpen(false);
                 setIsMobileMenuOpen(false);
@@ -84,7 +90,7 @@ const Navbar = ({ cartCount = 0, favoritesCount = 0, onCartClick, onSearch, tran
             } finally {
                 setIsSearching(false);
             }
-        }, 300);
+        }, 280);
 
         return () => clearTimeout(delayDebounceFn);
     }, [searchQuery]);
@@ -136,7 +142,6 @@ const Navbar = ({ cartCount = 0, favoritesCount = 0, onCartClick, onSearch, tran
 
     const unreadCount = notifications.filter(n => !n.isRead).length;
 
-    // Fermeture des menus au clic à l'extérieur
     const navRef = useRef(null);
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -165,275 +170,316 @@ const Navbar = ({ cartCount = 0, favoritesCount = 0, onCartClick, onSearch, tran
 
     return (
         <>
-            <motion.nav
-                ref={navRef}
-                initial={{ y: -80 }}
-                animate={{ y: 0 }}
-                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-                    isScrolled || !transparent
-                        ? 'bg-white/85 backdrop-blur-xl border-b border-neutral-200/70 shadow-sm py-3'
-                        : 'bg-transparent py-5'
-                }`}
-            >
-                <div className="container mx-auto flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-10">
-                        {/* Logo */}
-                        <Link to="/" className="flex items-center gap-2.5 group shrink-0">
-                            <img src={logoUrl} alt="Jaay-Ma Logo" className="h-9 w-auto object-contain transition-transform duration-300 group-hover:scale-105" />
-                            <span className="text-2xl font-display font-bold tracking-tight text-neutral-900">
-                                Jaay<span className="text-primary-600">Ma</span>.
-                            </span>
-                        </Link>
-
-                        {/* Desktop Links */}
-                        <div className="hidden lg:flex items-center gap-1">
-                            {navLinks.map((link) => {
-                                const active = isLinkActive(link);
-                                return (
-                                    <Link
-                                        key={link.label}
-                                        to={link.to}
-                                        className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${
-                                            active
-                                                ? 'bg-black text-white shadow-sm'
-                                                : 'text-neutral-600 hover:text-black hover:bg-black/5'
-                                        }`}
-                                    >
-                                        {link.label}
-                                    </Link>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                        {/* Search Button (Pill on desktop, icon on mobile) */}
-                        <button
-                            onClick={() => setIsSearchOpen(true)}
-                            className="flex items-center gap-2 px-3 py-2 sm:px-4 rounded-full bg-neutral-100/90 hover:bg-neutral-200/80 text-neutral-600 hover:text-black transition-colors text-sm"
-                            aria-label="Rechercher un produit"
+            <header ref={navRef} className="fixed top-0 left-0 right-0 z-50">
+                {/* Top Announcement Bar */}
+                <AnimatePresence>
+                    {showAnnouncement && !isScrolled && (
+                        <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="bg-neutral-950 text-white overflow-hidden"
                         >
-                            <Search className="w-4 h-4" />
-                            <span className="hidden md:inline text-xs font-medium text-neutral-500">Rechercher...</span>
-                        </button>
-
-                        {/* Notifications Dropdown (connecté uniquement) */}
-                        {user && (
-                            <div className="relative">
+                            <div className="container mx-auto py-2 flex items-center justify-between gap-4 text-[11px] sm:text-xs">
+                                <div className="flex-1 flex items-center justify-center gap-2 text-center font-medium tracking-wide">
+                                    <Truck className="w-3.5 h-3.5 text-emerald-400 shrink-0 hidden sm:inline" />
+                                    <span className="truncate">
+                                        Livraison express 24h–48h au Sénégal <span className="mx-1.5 text-neutral-500">•</span>
+                                        <span className="text-neutral-300">Paiement sécurisé</span>{' '}
+                                        <strong className="text-sky-400">Wave</strong>,{' '}
+                                        <strong className="text-orange-400">Orange Money</strong> &{' '}
+                                        <strong className="text-emerald-400">à la livraison</strong>
+                                    </span>
+                                </div>
                                 <button
-                                    onClick={() => {
-                                        setIsNotificationsOpen(!isNotificationsOpen);
-                                        setIsProfileOpen(false);
-                                    }}
-                                    className="p-2.5 hover:bg-black/5 rounded-full transition-colors relative text-neutral-700 hover:text-black"
-                                    aria-label="Notifications"
+                                    onClick={() => setShowAnnouncement(false)}
+                                    className="text-neutral-400 hover:text-white p-0.5 shrink-0"
+                                    aria-label="Fermer le bandeau"
                                 >
-                                    <Bell className="w-5 h-5" />
-                                    {unreadCount > 0 && (
-                                        <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-red-500 text-white rounded-full flex items-center justify-center ring-2 ring-white">
-                                            {unreadCount > 9 ? '9+' : unreadCount}
-                                        </span>
-                                    )}
+                                    <X className="w-3.5 h-3.5" />
                                 </button>
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+                {/* Main Navigation */}
+                <nav
+                    className={`transition-all duration-300 ${
+                        isScrolled || !transparent
+                            ? 'bg-white/90 backdrop-blur-2xl border-b border-neutral-200/70 shadow-sm py-2.5'
+                            : 'bg-white/60 backdrop-blur-md border-b border-black/[0.04] py-3.5'
+                    }`}
+                >
+                    <div className="container mx-auto flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-8 xl:gap-10">
+                            {/* Logo */}
+                            <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+                                <img
+                                    src={logoUrl}
+                                    alt="Jaay-Ma Logo"
+                                    className="h-9 w-auto object-contain transition-transform duration-300 group-hover:scale-105"
+                                />
+                                <span className="text-2xl font-display font-extrabold tracking-tight text-neutral-950">
+                                    Jaay<span className="text-primary-600">Ma</span>.
+                                </span>
+                            </Link>
+
+                            {/* Desktop Links */}
+                            <div className="hidden lg:flex items-center gap-1">
+                                {navLinks.map((link) => {
+                                    const active = isLinkActive(link);
+                                    return (
+                                        <Link
+                                            key={link.label}
+                                            to={link.to}
+                                            className={`relative px-4 py-2 rounded-full text-sm font-semibold transition-all ${
+                                                active
+                                                    ? 'bg-black text-white shadow-sm'
+                                                    : 'text-neutral-600 hover:text-black hover:bg-black/5'
+                                            }`}
+                                        >
+                                            {link.label}
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 sm:gap-2">
+                            {/* Search Command Pill */}
+                            <button
+                                onClick={() => setIsSearchOpen(true)}
+                                className="flex items-center gap-2.5 px-3 py-2 sm:px-3.5 rounded-full bg-neutral-100/90 hover:bg-neutral-200/80 border border-neutral-200/60 text-neutral-600 hover:text-black transition-all text-sm"
+                                aria-label="Rechercher un produit"
+                            >
+                                <Search className="w-4 h-4" />
+                                <span className="hidden md:inline text-xs font-medium text-neutral-500 pr-2">
+                                    Rechercher...
+                                </span>
+                                <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-neutral-400 bg-white border border-neutral-200 rounded-md">
+                                    Ctrl K
+                                </kbd>
+                            </button>
+
+                            {/* Notifications Dropdown (connecté uniquement) */}
+                            {user && (
+                                <div className="relative">
+                                    <button
+                                        onClick={() => {
+                                            setIsNotificationsOpen(!isNotificationsOpen);
+                                            setIsProfileOpen(false);
+                                        }}
+                                        className="p-2.5 hover:bg-black/5 rounded-full transition-colors relative text-neutral-700 hover:text-black"
+                                        aria-label="Notifications"
+                                    >
+                                        <Bell className="w-5 h-5" />
+                                        {unreadCount > 0 && (
+                                            <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-rose-500 text-white rounded-full flex items-center justify-center ring-2 ring-white">
+                                                {unreadCount > 9 ? '9+' : unreadCount}
+                                            </span>
+                                        )}
+                                    </button>
+
+                                    <AnimatePresence>
+                                        {isNotificationsOpen && (
+                                            <motion.div
+                                                initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                                                transition={{ duration: 0.18 }}
+                                                className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-neutral-100 overflow-hidden"
+                                            >
+                                                <div className="px-4 py-3.5 border-b border-neutral-100 bg-neutral-50/70 flex justify-between items-center">
+                                                    <p className="text-sm font-bold text-neutral-900">Notifications</p>
+                                                    {unreadCount > 0 && (
+                                                        <button onClick={markAllAsRead} className="text-[11px] font-bold text-primary-600 hover:text-primary-700 hover:underline">
+                                                            Tout marquer lu
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                <div className="max-h-[320px] overflow-y-auto">
+                                                    {notifications.length === 0 ? (
+                                                        <div className="p-8 text-center text-neutral-400 text-sm">
+                                                            <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                                                            Aucune notification pour le moment
+                                                        </div>
+                                                    ) : (
+                                                        notifications.map((notif) => (
+                                                            <div
+                                                                key={notif.id}
+                                                                onClick={() => {
+                                                                    if (!notif.isRead) markAsRead(notif.id);
+                                                                    setIsNotificationsOpen(false);
+                                                                    navigate('/orders');
+                                                                }}
+                                                                className={`px-4 py-3.5 hover:bg-neutral-50 border-b border-neutral-100 last:border-0 cursor-pointer transition-colors ${!notif.isRead ? 'bg-primary-50/40' : ''}`}
+                                                            >
+                                                                <div className="flex justify-between items-start gap-2 mb-1">
+                                                                    <p className={`text-sm ${!notif.isRead ? 'font-bold text-black' : 'font-medium text-neutral-700'}`}>
+                                                                        {typeof notif.title === 'string' ? notif.title : 'Notification'}
+                                                                    </p>
+                                                                    <span className="text-[10px] text-neutral-400 whitespace-nowrap">
+                                                                        {notif.createdAt ? new Date(notif.createdAt).toLocaleDateString('fr-SN') : ''}
+                                                                    </span>
+                                                                </div>
+                                                                <p className="text-xs text-neutral-500 line-clamp-2 leading-relaxed">
+                                                                    {typeof notif.message === 'string' ? notif.message : ''}
+                                                                </p>
+                                                            </div>
+                                                        ))
+                                                    )}
+                                                </div>
+                                                <div className="border-t border-neutral-100 p-2 bg-neutral-50/50">
+                                                    <button
+                                                        onClick={() => {
+                                                            setIsNotificationsOpen(false);
+                                                            navigate('/orders');
+                                                        }}
+                                                        className="w-full py-2 text-xs font-bold text-neutral-600 hover:text-black rounded-lg hover:bg-neutral-100 transition-colors"
+                                                    >
+                                                        Voir mes commandes
+                                                    </button>
+                                                </div>
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                            )}
+
+                            {/* Favorites Button */}
+                            <button
+                                onClick={() => navigate('/favorites')}
+                                className="hidden sm:flex relative p-2.5 hover:bg-black/5 rounded-full transition-colors group text-neutral-700 hover:text-black"
+                                aria-label="Mes favoris"
+                            >
+                                <Heart className={`w-5 h-5 group-hover:scale-110 transition-transform ${favoritesCount > 0 ? 'text-rose-500 fill-rose-500' : ''}`} />
+                                {favoritesCount > 0 && (
+                                    <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full ring-2 ring-white">
+                                        {favoritesCount}
+                                    </span>
+                                )}
+                            </button>
+
+                            {/* Cart Button */}
+                            <button
+                                onClick={() => (onCartClick ? onCartClick() : navigate('/cart'))}
+                                className="relative p-2.5 hover:bg-black/5 rounded-full transition-colors group text-neutral-700 hover:text-black"
+                                aria-label="Mon panier"
+                            >
+                                <ShoppingBag className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                                <AnimatePresence>
+                                    {cartCount > 0 && (
+                                        <motion.span
+                                            key={cartCount}
+                                            initial={{ scale: 0.5 }}
+                                            animate={{ scale: 1 }}
+                                            className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-black text-white text-[10px] font-bold flex items-center justify-center rounded-full ring-2 ring-white"
+                                        >
+                                            {cartCount}
+                                        </motion.span>
+                                    )}
+                                </AnimatePresence>
+                            </button>
+
+                            {/* Profile Dropdown (Desktop) */}
+                            <div className="relative hidden md:block ml-1">
+                                {user ? (
+                                    <button
+                                        onClick={() => {
+                                            setIsProfileOpen(!isProfileOpen);
+                                            setIsNotificationsOpen(false);
+                                        }}
+                                        className="flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 bg-neutral-100/90 hover:bg-neutral-200/80 rounded-full transition-colors border border-neutral-200/60"
+                                        aria-expanded={isProfileOpen}
+                                    >
+                                        <div className="w-7 h-7 rounded-full bg-black text-white text-xs font-bold flex items-center justify-center uppercase">
+                                            {user.name ? user.name.substring(0, 2) : 'U'}
+                                        </div>
+                                        <span className="text-xs font-bold text-neutral-800 max-w-[90px] truncate">
+                                            {user.name?.split(' ')[0]}
+                                        </span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={() => navigate('/login')}
+                                        className="flex items-center gap-2 px-4 py-2.5 bg-black text-white hover:bg-neutral-800 rounded-full text-xs font-bold transition-all shadow-sm"
+                                    >
+                                        <User className="w-3.5 h-3.5" />
+                                        <span>Connexion</span>
+                                    </button>
+                                )}
 
                                 <AnimatePresence>
-                                    {isNotificationsOpen && (
+                                    {isProfileOpen && user && (
                                         <motion.div
                                             initial={{ opacity: 0, y: 10, scale: 0.96 }}
                                             animate={{ opacity: 1, y: 0, scale: 1 }}
                                             exit={{ opacity: 0, y: 8, scale: 0.96 }}
                                             transition={{ duration: 0.18 }}
-                                            className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-neutral-100 overflow-hidden"
+                                            className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-neutral-100 py-2 overflow-hidden"
                                         >
-                                            <div className="px-4 py-3.5 border-b border-neutral-100 bg-neutral-50/70 flex justify-between items-center">
-                                                <p className="text-sm font-bold text-neutral-900">Notifications</p>
-                                                {unreadCount > 0 && (
-                                                    <button onClick={markAllAsRead} className="text-[11px] font-bold text-primary-600 hover:text-primary-700 hover:underline">
-                                                        Tout marquer lu
+                                            <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50/70">
+                                                <p className="text-sm font-bold text-neutral-900 truncate">{user.name}</p>
+                                                <p className="text-xs text-neutral-500 truncate">{user.email}</p>
+                                            </div>
+                                            <div className="py-1.5 px-1.5 space-y-0.5">
+                                                {user.role === 'admin' && (
+                                                    <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-admin'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                        <LayoutDashboard className="w-4 h-4 text-primary-600" /> Tableau de Bord Admin
                                                     </button>
                                                 )}
-                                            </div>
-                                            <div className="max-h-[320px] overflow-y-auto">
-                                                {notifications.length === 0 ? (
-                                                    <div className="p-8 text-center text-neutral-400 text-sm">
-                                                        <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                                                        Aucune notification pour le moment
-                                                    </div>
-                                                ) : (
-                                                    notifications.map((notif) => (
-                                                        <div
-                                                            key={notif.id}
-                                                            onClick={() => {
-                                                                if (!notif.isRead) markAsRead(notif.id);
-                                                                setIsNotificationsOpen(false);
-                                                                navigate('/orders');
-                                                            }}
-                                                            className={`px-4 py-3.5 hover:bg-neutral-50 border-b border-neutral-100 last:border-0 cursor-pointer transition-colors ${!notif.isRead ? 'bg-primary-50/40' : ''}`}
-                                                        >
-                                                            <div className="flex justify-between items-start gap-2 mb-1">
-                                                                <p className={`text-sm ${!notif.isRead ? 'font-bold text-black' : 'font-medium text-neutral-700'}`}>
-                                                                    {typeof notif.title === 'string' ? notif.title : 'Notification'}
-                                                                </p>
-                                                                <span className="text-[10px] text-neutral-400 whitespace-nowrap">
-                                                                    {notif.createdAt ? new Date(notif.createdAt).toLocaleDateString('fr-SN') : ''}
-                                                                </span>
-                                                            </div>
-                                                            <p className="text-xs text-neutral-500 line-clamp-2 leading-relaxed">
-                                                                {typeof notif.message === 'string' ? notif.message : ''}
-                                                            </p>
-                                                        </div>
-                                                    ))
+                                                {user.role === 'vendor' && (
+                                                    <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-vendor'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                        <Store className="w-4 h-4 text-primary-600" /> Espace Vendeur
+                                                    </button>
                                                 )}
+                                                {user.role === 'super-admin' && (
+                                                    <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-super-admin'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                        <ShieldCheck className="w-4 h-4 text-primary-600" /> Panel Super Admin
+                                                    </button>
+                                                )}
+                                                <button onClick={() => { setIsProfileOpen(false); navigate('/orders'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                    <Package className="w-4 h-4 text-neutral-400" /> Mes commandes
+                                                </button>
+                                                <button onClick={() => { setIsProfileOpen(false); navigate('/favorites'); }} className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                    <span className="flex items-center gap-2.5">
+                                                        <Heart className="w-4 h-4 text-neutral-400" /> Mes favoris
+                                                    </span>
+                                                    {favoritesCount > 0 && (
+                                                        <span className="bg-rose-500 text-white font-bold px-2 py-0.5 rounded-full text-[10px]">{favoritesCount}</span>
+                                                    )}
+                                                </button>
+                                                <button onClick={() => { setIsProfileOpen(false); navigate('/profile'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
+                                                    <User className="w-4 h-4 text-neutral-400" /> Mon Profil
+                                                </button>
                                             </div>
-                                            <div className="border-t border-neutral-100 p-2 bg-neutral-50/50">
+                                            <div className="border-t border-neutral-100 pt-1.5 px-1.5">
                                                 <button
-                                                    onClick={() => {
-                                                        setIsNotificationsOpen(false);
-                                                        navigate('/orders');
-                                                    }}
-                                                    className="w-full py-2 text-xs font-bold text-neutral-600 hover:text-black rounded-lg hover:bg-neutral-100 transition-colors"
+                                                    onClick={handleLogout}
+                                                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-red-600 font-bold hover:bg-red-50 transition-colors"
                                                 >
-                                                    Voir mes commandes
+                                                    <LogOut className="w-4 h-4" /> Déconnexion
                                                 </button>
                                             </div>
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
                             </div>
-                        )}
 
-                        {/* Favorites Button */}
-                        <button
-                            onClick={() => navigate('/favorites')}
-                            className="relative p-2.5 hover:bg-black/5 rounded-full transition-colors group text-neutral-700 hover:text-black"
-                            aria-label="Mes favoris"
-                        >
-                            <Heart className={`w-5 h-5 group-hover:scale-110 transition-transform ${favoritesCount > 0 ? 'text-red-500 fill-red-500' : ''}`} />
-                            {favoritesCount > 0 && (
-                                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full ring-2 ring-white">
-                                    {favoritesCount}
-                                </span>
-                            )}
-                        </button>
-
-                        {/* Cart Button -> ouvre le CartDrawer */}
-                        <button
-                            onClick={() => (onCartClick ? onCartClick() : navigate('/cart'))}
-                            className="relative p-2.5 hover:bg-black/5 rounded-full transition-colors group text-neutral-700 hover:text-black"
-                            aria-label="Mon panier"
-                        >
-                            <ShoppingBag className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                            <AnimatePresence>
-                                {cartCount > 0 && (
-                                    <motion.span
-                                        key={cartCount}
-                                        initial={{ scale: 0.5 }}
-                                        animate={{ scale: 1 }}
-                                        className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-black text-white text-[10px] font-bold flex items-center justify-center rounded-full ring-2 ring-white"
-                                    >
-                                        {cartCount}
-                                    </motion.span>
-                                )}
-                            </AnimatePresence>
-                        </button>
-
-                        {/* Profile Dropdown (Desktop) */}
-                        <div className="relative hidden md:block ml-1">
-                            {user ? (
-                                <button
-                                    onClick={() => {
-                                        setIsProfileOpen(!isProfileOpen);
-                                        setIsNotificationsOpen(false);
-                                    }}
-                                    className="flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 bg-neutral-100/90 hover:bg-neutral-200/80 rounded-full transition-colors border border-transparent aria-expanded:border-neutral-300"
-                                    aria-expanded={isProfileOpen}
-                                >
-                                    <div className="w-7 h-7 rounded-full bg-black text-white text-xs font-bold flex items-center justify-center uppercase">
-                                        {user.name ? user.name.substring(0, 2) : 'U'}
-                                    </div>
-                                    <span className="text-xs font-bold text-neutral-800 max-w-[90px] truncate">
-                                        {user.name?.split(' ')[0]}
-                                    </span>
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={() => navigate('/login')}
-                                    className="flex items-center gap-2 px-4 py-2 bg-black text-white hover:bg-neutral-800 rounded-full text-xs font-bold transition-all shadow-sm"
-                                >
-                                    <User className="w-3.5 h-3.5" />
-                                    <span>Connexion</span>
-                                </button>
-                            )}
-
-                            <AnimatePresence>
-                                {isProfileOpen && user && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10, scale: 0.96 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                                        transition={{ duration: 0.18 }}
-                                        className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-neutral-100 py-2 overflow-hidden"
-                                    >
-                                        <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50/70">
-                                            <p className="text-sm font-bold text-neutral-900 truncate">{user.name}</p>
-                                            <p className="text-xs text-neutral-500 truncate">{user.email}</p>
-                                        </div>
-                                        <div className="py-1.5 px-1.5 space-y-0.5">
-                                            {user.role === 'admin' && (
-                                                <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-admin'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
-                                                    <LayoutDashboard className="w-4 h-4 text-primary-600" /> Tableau de Bord Admin
-                                                </button>
-                                            )}
-                                            {user.role === 'vendor' && (
-                                                <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-vendor'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
-                                                    <Store className="w-4 h-4 text-primary-600" /> Espace Vendeur
-                                                </button>
-                                            )}
-                                            {user.role === 'super-admin' && (
-                                                <button onClick={() => { setIsProfileOpen(false); navigate('/dashboard-super-admin'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
-                                                    <ShieldCheck className="w-4 h-4 text-primary-600" /> Panel Super Admin
-                                                </button>
-                                            )}
-                                            <button onClick={() => { setIsProfileOpen(false); navigate('/orders'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
-                                                <Package className="w-4 h-4 text-neutral-400" /> Mes commandes
-                                            </button>
-                                            <button onClick={() => { setIsProfileOpen(false); navigate('/favorites'); }} className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
-                                                <span className="flex items-center gap-2.5">
-                                                    <Heart className="w-4 h-4 text-neutral-400" /> Mes favoris
-                                                </span>
-                                                {favoritesCount > 0 && (
-                                                    <span className="bg-red-500 text-white font-bold px-2 py-0.5 rounded-full text-[10px]">{favoritesCount}</span>
-                                                )}
-                                            </button>
-                                            <button onClick={() => { setIsProfileOpen(false); navigate('/profile'); }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-black transition-colors">
-                                                <User className="w-4 h-4 text-neutral-400" /> Mon Profil
-                                            </button>
-                                        </div>
-                                        <div className="border-t border-neutral-100 pt-1.5 px-1.5">
-                                            <button
-                                                onClick={handleLogout}
-                                                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-red-600 font-bold hover:bg-red-50 transition-colors"
-                                            >
-                                                <LogOut className="w-4 h-4" /> Déconnexion
-                                            </button>
-                                        </div>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
+                            {/* Mobile Menu Trigger */}
+                            <button
+                                className="lg:hidden p-2.5 rounded-full hover:bg-black/5 transition-colors text-neutral-800"
+                                onClick={() => setIsMobileMenuOpen(true)}
+                                aria-label="Ouvrir le menu"
+                            >
+                                <Menu className="w-5 h-5" />
+                            </button>
                         </div>
-
-                        {/* Mobile Menu Trigger */}
-                        <button
-                            className="lg:hidden p-2.5 rounded-full hover:bg-black/5 transition-colors text-neutral-800"
-                            onClick={() => setIsMobileMenuOpen(true)}
-                            aria-label="Ouvrir le menu"
-                        >
-                            <Menu className="w-5 h-5" />
-                        </button>
                     </div>
-                </div>
-            </motion.nav>
+                </nav>
+            </header>
 
             {/* Search Overlay */}
             <AnimatePresence>
@@ -527,7 +573,7 @@ const Navbar = ({ cartCount = 0, favoritesCount = 0, onCartClick, onSearch, tran
                                                     <h4 className="font-bold text-neutral-900 text-base truncate group-hover:text-primary-600 transition-colors">{product.name}</h4>
                                                     <p className="text-xs text-neutral-500 uppercase font-semibold">{typeof product.category === 'string' ? product.category : (product.category?.name || 'Catégorie')}</p>
                                                 </div>
-                                                <div className="font-bold text-sm text-neutral-900 whitespace-nowrap">
+                                                <div className="font-bold text-sm text-neutral-900 whitespace-nowrap tabular-nums">
                                                     {new Intl.NumberFormat('fr-SN', { maximumFractionDigits: 0 }).format(product.price)} FCFA
                                                 </div>
                                             </button>

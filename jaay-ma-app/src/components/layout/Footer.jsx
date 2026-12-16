@@ -26,7 +26,7 @@ const Footer = () => {
     const whatsappLink = `https://wa.me/${settings.whatsappNumber?.replace(/\D/g, '')}`;
 
     return (
-        <footer className="bg-[#0A0A0A] text-white pt-20 pb-12 border-t border-white/10">
+        <footer className="bg-[#0A0A0A] text-white pt-20 pb-24 md:pb-12 border-t border-white/10">
             <div className="container mx-auto">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-16 border-b border-white/10">
                     {/* Brand Column */}

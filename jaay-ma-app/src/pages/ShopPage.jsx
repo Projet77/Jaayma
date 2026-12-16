@@ -3,16 +3,22 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     ChevronDown,
     SlidersHorizontal,
-    Heart,
-    ShoppingBag,
     Search,
     X,
-    Star,
-    RotateCcw
+    RotateCcw,
+    LayoutGrid,
+    Grid2X2
 } from 'lucide-react';
-import { getAssetUrl } from '../utils/assetUtils';
 import { Button } from '../components/ui/core';
+import ProductCard from '../components/ui/ProductCard';
+import QuickViewModal from '../components/ui/QuickViewModal';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+
+const PRICE_LABELS = {
+    UNDER_25K: '< 25 000 FCFA',
+    '25K_100K': '25k – 100k FCFA',
+    OVER_100K: '> 100 000 FCFA',
+};
 
 const ShopPage = ({
     addToCart,
@@ -35,16 +41,17 @@ const ShopPage = ({
     const [sortOption, setSortOption] = useState('Nouveautés');
     const [isSortOpen, setIsSortOpen] = useState(false);
     const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+    const [gridCols, setGridCols] = useState(4); // 3 or 4 on desktop
+    const [quickViewProduct, setQuickViewProduct] = useState(null);
 
     // Filtres avancés
-    const [priceRange, setPriceRange] = useState('ALL'); // ALL, UNDER_25K, 25K_100K, OVER_100K
+    const [priceRange, setPriceRange] = useState('ALL');
     const [inStockOnly, setInStockOnly] = useState(false);
     const [selectedBrand, setSelectedBrand] = useState('ALL');
 
     const [shopProducts, setShopProducts] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Synchroniser avec l'URL quand l'utilisateur clique un lien Navbar / Footer
     useEffect(() => {
         setSelectedCategory(urlCategory);
         if (urlSearch !== localSearch && urlSearch) {
@@ -53,14 +60,12 @@ const ShopPage = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urlCategory, urlSearch]);
 
-    // Synchroniser si searchKeyword prop change depuis la Navbar
     useEffect(() => {
         if (searchKeyword !== undefined) {
             setLocalSearch(searchKeyword);
         }
     }, [searchKeyword]);
 
-    // Catégories dynamiques combinées avec les standards
     const categoriesList = useMemo(() => {
         const dynamicCats = [...new Set(products.map(p => p.category).filter(Boolean))];
         const baseCats = ['Audio', 'Laptop', 'Mode', 'Gaming', 'Mobile', 'Photo'];
@@ -97,12 +102,10 @@ const ShopPage = ({
         fetchShopProducts();
     }, [localSearch, selectedCategory, sortOption]);
 
-    // Marques disponibles dans la liste courante
     const availableBrands = useMemo(() => {
         return ['ALL', ...new Set(shopProducts.map(p => p.brand).filter(Boolean))];
     }, [shopProducts]);
 
-    // Filtrage local supplémentaire (prix, stock, marque)
     const displayedProducts = useMemo(() => {
         return shopProducts.filter((p) => {
             if (inStockOnly && (p.inStock === false || p.stock <= 0)) return false;
@@ -138,28 +141,28 @@ const ShopPage = ({
         setSearchParams({});
     };
 
-    const displayPrice = (amount) => {
-        if (formatPrice) return formatPrice(amount);
-        return `${new Intl.NumberFormat('fr-SN', { maximumFractionDigits: 0 }).format(Math.round(amount || 0))} FCFA`;
+    const openProduct = (product) => {
+        if (setSelectedProduct) setSelectedProduct(product);
+        navigate(`/product/${product.id}`);
     };
 
     return (
-        <div className="min-h-screen bg-[#FAFAFA] pt-28 pb-24">
+        <div className="min-h-screen bg-[#FAFAFA] pt-32 pb-28 md:pb-24">
             <div className="container mx-auto">
 
                 {/* Clean Editorial Header */}
-                <div className="mb-10">
+                <div className="mb-8">
                     <motion.div
-                        initial={{ opacity: 0, y: 16 }}
+                        initial={{ opacity: 0, y: 14 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.45 }}
+                        transition={{ duration: 0.4 }}
                         className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-neutral-200/80"
                     >
                         <div>
-                            <span className="text-xs font-bold uppercase tracking-widest text-primary-600 mb-2 block">
+                            <span className="text-xs font-extrabold uppercase tracking-widest text-primary-600 mb-2 block">
                                 Catalogue Jaay-Ma
                             </span>
-                            <h1 className="text-4xl sm:text-5xl md:text-6xl font-display font-bold text-neutral-950 tracking-tight">
+                            <h1 className="text-4xl sm:text-5xl md:text-6xl font-display font-extrabold text-neutral-950 tracking-tight">
                                 {selectedCategory === 'Tous' ? 'Toute la Boutique' : selectedCategory}
                             </h1>
                             <p className="mt-3 max-w-lg text-sm sm:text-base text-neutral-500 font-medium leading-relaxed">
@@ -178,7 +181,7 @@ const ShopPage = ({
                                         setLocalSearch(e.target.value);
                                         if (setSearchKeyword) setSearchKeyword(e.target.value);
                                     }}
-                                    placeholder="Filtrer par nom ou marque..."
+                                    placeholder="Rechercher un article, une marque..."
                                     className="w-full pl-11 pr-9 py-3 bg-white border border-neutral-200 rounded-full text-sm font-medium focus:outline-none focus:border-black transition-colors shadow-sm"
                                 />
                                 {localSearch && (
@@ -198,8 +201,8 @@ const ShopPage = ({
                 </div>
 
                 {/* Sticky Toolbar */}
-                <div className="sticky top-[68px] z-30 bg-[#FAFAFA]/90 backdrop-blur-xl py-3.5 mb-6 border-b border-neutral-200/70">
-                    <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4">
+                <div className="sticky top-[62px] z-30 bg-[#FAFAFA]/92 backdrop-blur-xl py-3.5 mb-6 border-b border-neutral-200/70">
+                    <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3.5">
                         {/* Categories Pills */}
                         <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 no-scrollbar">
                             {categoriesList.map((cat) => (
@@ -217,11 +220,29 @@ const ShopPage = ({
                             ))}
                         </div>
 
-                        {/* Actions: Count + Filters + Sort */}
-                        <div className="flex items-center justify-between lg:justify-end gap-2.5 shrink-0">
-                            <span className="text-xs font-bold text-neutral-400 hidden sm:inline mr-2">
-                                {displayedProducts.length} {displayedProducts.length > 1 ? 'produits' : 'produit'}
+                        {/* Actions: Count + Grid Toggle + Filters + Sort */}
+                        <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0">
+                            <span className="text-xs font-bold text-neutral-400 hidden sm:inline mr-1 tabular-nums">
+                                {displayedProducts.length} {displayedProducts.length > 1 ? 'articles' : 'article'}
                             </span>
+
+                            {/* Grid density toggle (Desktop) */}
+                            <div className="hidden xl:flex items-center bg-white border border-neutral-200 rounded-full p-0.5">
+                                <button
+                                    onClick={() => setGridCols(3)}
+                                    className={`p-1.5 rounded-full transition-colors ${gridCols === 3 ? 'bg-black text-white' : 'text-neutral-400 hover:text-black'}`}
+                                    title="Grille 3 colonnes"
+                                >
+                                    <Grid2X2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                    onClick={() => setGridCols(4)}
+                                    className={`p-1.5 rounded-full transition-colors ${gridCols === 4 ? 'bg-black text-white' : 'text-neutral-400 hover:text-black'}`}
+                                    title="Grille 4 colonnes"
+                                >
+                                    <LayoutGrid className="w-3.5 h-3.5" />
+                                </button>
+                            </div>
 
                             <button
                                 onClick={() => setIsFiltersOpen(!isFiltersOpen)}
@@ -281,6 +302,67 @@ const ShopPage = ({
                         </div>
                     </div>
 
+                    {/* Active Filter Chips */}
+                    {(selectedCategory !== 'Tous' || localSearch.trim() || activeAdvancedFiltersCount > 0) && (
+                        <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-neutral-200/60">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mr-1">Actifs :</span>
+                            {selectedCategory !== 'Tous' && (
+                                <button
+                                    onClick={() => handleCategorySelect('Tous')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-900 text-white text-xs font-semibold"
+                                >
+                                    <span>{selectedCategory}</span>
+                                    <X className="w-3 h-3" />
+                                </button>
+                            )}
+                            {localSearch.trim() && (
+                                <button
+                                    onClick={() => {
+                                        setLocalSearch('');
+                                        if (setSearchKeyword) setSearchKeyword('');
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-200 text-neutral-800 text-xs font-semibold"
+                                >
+                                    <span>"{localSearch.trim()}"</span>
+                                    <X className="w-3 h-3" />
+                                </button>
+                            )}
+                            {priceRange !== 'ALL' && (
+                                <button
+                                    onClick={() => setPriceRange('ALL')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-50 text-primary-700 border border-primary-200 text-xs font-semibold"
+                                >
+                                    <span>{PRICE_LABELS[priceRange]}</span>
+                                    <X className="w-3 h-3" />
+                                </button>
+                            )}
+                            {selectedBrand !== 'ALL' && (
+                                <button
+                                    onClick={() => setSelectedBrand('ALL')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-100 text-neutral-800 border border-neutral-200 text-xs font-semibold"
+                                >
+                                    <span>Marque : {selectedBrand}</span>
+                                    <X className="w-3 h-3" />
+                                </button>
+                            )}
+                            {inStockOnly && (
+                                <button
+                                    onClick={() => setInStockOnly(false)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold"
+                                >
+                                    <span>En stock</span>
+                                    <X className="w-3 h-3" />
+                                </button>
+                            )}
+                            <button
+                                onClick={handleResetAll}
+                                className="text-xs font-bold text-rose-600 hover:underline ml-1"
+                            >
+                                Tout effacer
+                            </button>
+                        </div>
+                    )}
+
                     {/* Collapsible Advanced Filters Panel */}
                     <AnimatePresence>
                         {isFiltersOpen && (
@@ -292,7 +374,6 @@ const ShopPage = ({
                                 className="overflow-hidden"
                             >
                                 <div className="mt-4 p-5 bg-white rounded-2xl border border-neutral-200 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-6">
-                                    {/* Budget */}
                                     <div>
                                         <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-2.5">Budget</p>
                                         <div className="flex flex-wrap gap-2">
@@ -317,7 +398,6 @@ const ShopPage = ({
                                         </div>
                                     </div>
 
-                                    {/* Marque */}
                                     <div>
                                         <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-2.5">Marque</p>
                                         <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
@@ -337,7 +417,6 @@ const ShopPage = ({
                                         </div>
                                     </div>
 
-                                    {/* Disponibilité & Reset */}
                                     <div className="flex flex-col justify-between gap-4">
                                         <div>
                                             <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-2.5">Disponibilité</p>
@@ -346,7 +425,7 @@ const ShopPage = ({
                                                     type="checkbox"
                                                     checked={inStockOnly}
                                                     onChange={(e) => setInStockOnly(e.target.checked)}
-                                                    className="w-4 h-4 rounded border-neutral-300 text-black focus:ring-black"
+                                                    className="w-4 h-4 rounded border-neutral-300 accent-black"
                                                 />
                                                 <span className="text-sm font-semibold text-neutral-700">En stock uniquement</span>
                                             </label>
@@ -359,10 +438,10 @@ const ShopPage = ({
                                                     setSelectedBrand('ALL');
                                                     setInStockOnly(false);
                                                 }}
-                                                className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 hover:underline self-start"
+                                                className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:underline self-start"
                                             >
                                                 <RotateCcw className="w-3.5 h-3.5" />
-                                                Effacer les filtres
+                                                Réinitialiser les filtres
                                             </button>
                                         )}
                                     </div>
@@ -391,7 +470,7 @@ const ShopPage = ({
                         </div>
                         <h2 className="text-2xl font-display font-bold text-neutral-900 mb-2">Aucun produit trouvé</h2>
                         <p className="text-sm text-neutral-500 mb-7">
-                            Essayez de modifier vos filtres ou d'explorer une autre catégorie.
+                            Essayez d'élargir vos filtres ou d'explorer une autre catégorie.
                         </p>
                         <Button onClick={handleResetAll} className="bg-black text-white hover:bg-neutral-800 rounded-full px-8">
                             Réinitialiser les filtres
@@ -400,141 +479,35 @@ const ShopPage = ({
                 ) : (
                     <motion.div
                         layout
-                        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+                        className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${gridCols === 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'} gap-6`}
                     >
                         <AnimatePresence mode="popLayout">
-                            {displayedProducts.map((product) => {
-                                const isFav = favorites.some(f => f.id === product.id);
-                                const outOfStock = product.inStock === false || product.stock === 0;
-                                const hasDiscount = product.originalPrice && product.originalPrice > product.price;
-                                const discountPct = hasDiscount
-                                    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-                                    : 0;
-
-                                return (
-                                    <motion.div
-                                        layout
-                                        initial={{ opacity: 0, y: 16 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, scale: 0.95 }}
-                                        transition={{ duration: 0.3 }}
-                                        key={product.id}
-                                        onClick={() => {
-                                            if (setSelectedProduct) setSelectedProduct(product);
-                                            navigate(`/product/${product.id}`);
-                                        }}
-                                        className="group cursor-pointer bg-white rounded-3xl border border-neutral-100 hover:border-neutral-200 hover:shadow-xl hover:shadow-black/5 transition-all duration-300 overflow-hidden flex flex-col"
-                                    >
-                                        <div className="relative aspect-[4/5] bg-neutral-100 overflow-hidden">
-                                            <img
-                                                src={getAssetUrl(product.image)}
-                                                alt={product.name}
-                                                className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out ${outOfStock ? 'opacity-60 grayscale' : ''}`}
-                                            />
-
-                                            {/* Top Left Badges */}
-                                            <div className="absolute top-3 left-3 flex flex-col gap-1.5">
-                                                {outOfStock ? (
-                                                    <span className="bg-neutral-900 text-white text-[10px] font-bold px-2.5 py-1 uppercase tracking-wider rounded-full">
-                                                        Épuisé
-                                                    </span>
-                                                ) : (
-                                                    <>
-                                                        {hasDiscount && (
-                                                            <span className="bg-red-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm">
-                                                                -{discountPct}%
-                                                            </span>
-                                                        )}
-                                                        {(product.isFeatured || product.is_featured) && (
-                                                            <span className="bg-white/90 backdrop-blur-sm text-black text-[10px] font-bold px-2.5 py-1 uppercase tracking-wider rounded-full shadow-sm">
-                                                                Populaire
-                                                            </span>
-                                                        )}
-                                                    </>
-                                                )}
-                                            </div>
-
-                                            {/* Favorite Button */}
-                                            <button
-                                                className="absolute top-3 right-3 z-10 w-9 h-9 bg-white/90 backdrop-blur-sm rounded-full hover:bg-white transition-all shadow-sm flex items-center justify-center hover:scale-110"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    toggleFavorite(product);
-                                                }}
-                                                aria-label="Ajouter aux favoris"
-                                            >
-                                                <Heart className={`w-4 h-4 ${isFav ? 'fill-red-500 text-red-500' : 'text-neutral-600'}`} />
-                                            </button>
-
-                                            {/* Quick Add Overlay (Desktop hover) */}
-                                            {!outOfStock && (
-                                                <div className="hidden sm:block absolute inset-x-3 bottom-3 translate-y-3 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            addToCart(product, 1);
-                                                        }}
-                                                        className="w-full bg-black/90 hover:bg-black backdrop-blur-md text-white py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-xl"
-                                                    >
-                                                        <ShoppingBag className="w-3.5 h-3.5" />
-                                                        <span>Ajouter au panier</span>
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div className="p-4 flex-1 flex flex-col justify-between">
-                                            <div>
-                                                <div className="flex items-center justify-between gap-2 mb-1">
-                                                    <p className="text-[11px] text-neutral-400 uppercase tracking-wider font-bold truncate">
-                                                        {product.brand || (typeof product.category === 'string' ? product.category : (product.category?.name || 'Général'))}
-                                                    </p>
-                                                    {product.rating > 0 && (
-                                                        <span className="flex items-center gap-1 text-xs font-bold text-neutral-700 shrink-0">
-                                                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                                                            {product.rating.toFixed(1)}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <h3 className="font-bold text-base text-neutral-900 leading-snug line-clamp-2 group-hover:text-primary-600 transition-colors">
-                                                    {product.name}
-                                                </h3>
-                                            </div>
-
-                                            <div className="mt-3 pt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
-                                                <div className="flex flex-col">
-                                                    <span className="font-display font-extrabold text-base text-neutral-950 whitespace-nowrap">
-                                                        {displayPrice(product.price)}
-                                                    </span>
-                                                    {hasDiscount && (
-                                                        <span className="text-xs text-neutral-400 line-through">
-                                                            {displayPrice(product.originalPrice)}
-                                                        </span>
-                                                    )}
-                                                </div>
-
-                                                {/* Mobile visible quick add button */}
-                                                {!outOfStock && (
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            addToCart(product, 1);
-                                                        }}
-                                                        className="sm:hidden w-9 h-9 rounded-full bg-black text-white flex items-center justify-center shrink-0 active:scale-95 transition-transform"
-                                                        aria-label="Ajouter au panier"
-                                                    >
-                                                        <ShoppingBag className="w-4 h-4" />
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </motion.div>
-                                );
-                            })}
+                            {displayedProducts.map((product) => (
+                                <ProductCard
+                                    key={product.id}
+                                    product={product}
+                                    isFavorite={favorites.some(f => f.id === product.id)}
+                                    onToggleFavorite={toggleFavorite}
+                                    onAddToCart={addToCart}
+                                    onQuickView={setQuickViewProduct}
+                                    onOpenProduct={openProduct}
+                                    formatPrice={formatPrice}
+                                />
+                            ))}
                         </AnimatePresence>
                     </motion.div>
                 )}
             </div>
+
+            {/* Quick View Modal */}
+            <QuickViewModal
+                product={quickViewProduct}
+                onClose={() => setQuickViewProduct(null)}
+                isFavorite={quickViewProduct ? favorites.some(f => f.id === quickViewProduct.id) : false}
+                onToggleFavorite={toggleFavorite}
+                onAddToCart={addToCart}
+                formatPrice={formatPrice}
+            />
         </div>
     );
 };

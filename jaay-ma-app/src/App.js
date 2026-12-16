@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import CartDrawer from './components/layout/CartDrawer';
+import MobileBottomNav from './components/layout/MobileBottomNav';
+import WhatsAppFloat from './components/layout/WhatsAppFloat';
 import LandingPage from './pages/LandingPage';
 import ShopPage from './pages/ShopPage';
 import CartPage from './pages/CartPage';
@@ -418,6 +420,14 @@ function AppContent() {
       </main>
 
       {!isDashboardRoute && <Footer />}
+      {!isDashboardRoute && <WhatsAppFloat />}
+      {!isDashboardRoute && (
+        <MobileBottomNav
+          cartCount={cartItemsCount}
+          favoritesCount={favorites.length}
+          onCartClick={() => setIsCartDrawerOpen(true)}
+        />
+      )}
     </div>
   );
 }
